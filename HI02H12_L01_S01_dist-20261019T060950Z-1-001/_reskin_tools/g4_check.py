@@ -197,9 +197,9 @@ with sync_playwright() as p:
         check("...and it ends with the 1 s hold: faded to silence over its last 150 ms and paused ~1 s after the tap, before the ding ([g4-giggle])",
               bool(pa) and 850 <= pa[-1]["at"] - ms(i_tap) <= 1150 and pa[-1]["vol"] <= 0.08 and pa[-1]["at"] <= ms(i_ok) + 60, [(round(m["at"] - ms(i_tap)), round(m["vol"], 3)) for m in pa])
     else:
-        check("no tap sound on this page (G4 alone has one, [g4-giggle])", not any("giggle" in m["src"] for m in med))
-    check("the tap: the green mark and the picture's pop at once, Swiftie unchanged, nothing sounding for the 1 s hold",
-          tl[i_tap]["pop"] == "p2" and not any(s["playing"] for s in tl[i_tap:i_ok]) and 950 <= ms(i_ok) - ms(i_tap) <= 1250, f"the praise {ms(i_ok) - ms(i_tap):.0f} ms after the mark")
+        check("no tap sound on this page ([no-tap-sfx] 2026-11-27: G4's giggle, P1's book, P2's pencils all removed)", not any(k in m["src"] for m in med for k in ("giggle", "p1_book", "pencils")))
+    check("the tap: the green mark at once and NO picture pop ([no-tap-pop] 2026-11-27: no .p2-pop in any frame after it), Swiftie unchanged, nothing sounding for the 1 s hold",
+          tl[i_tap]["pop"] != "p2" and not any(s["pop"] == "p2" for s in tl[i_tap:]) and not any(s["playing"] for s in tl[i_tap:i_ok]) and 950 <= ms(i_ok) - ms(i_tap) <= 1250, f"the praise {ms(i_ok) - ms(i_tap):.0f} ms after the mark")
     check("after the hold: the kit's correct-select, the confetti and the happy Swiftie with the praise (vo_ok_pick, “शाबाश! यह सही वाक्य है ।”), then the pill's own line as it ends",
           abs(ms(i_ck) - ms(i_ok)) <= 120 and any(s["conf"] for s in tl[i_ok:i_ok + 30]) and "celebrate" in tl[i_ok + 5]["mood"] and -60 <= ms(i_line) - ms(i_ok_e) <= 250,
           (ms(i_ck) - ms(i_ok), tl[i_ok + 5]["mood"], ms(i_line) - ms(i_ok_e)))

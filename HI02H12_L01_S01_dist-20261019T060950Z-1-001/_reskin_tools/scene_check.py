@@ -216,16 +216,16 @@ SAMPLE = r"""() => { const a = currentAudio, src = a ? a.src.split('/').pop() : 
     liveN: qa('.dsc-tile.live').length, wig: [...qa('.dsc-tile')].map(t => t.classList.contains('wiggle')), on: !!q('.dsc-tile.on'), att: state.attempts, hand: !!q('.slide-stage .reveal-hand.dmf-hand'), conf: !!q('.fx-confetti'), demo: !!state.demoRunning,
     nav: getComputedStyle(document.getElementById('navBtn')).display }; }""".replace("PREFIX", C["prefix"]).replace("NAMES", json.dumps(NAMES))
 # the timeline sampled in the page every frame; the taps made in the page at their moments: the chip 1 s into the first clip (ignored),
-# the right tile 0.5 s into the explanation (ignored), the chip 0.3 s after the tile is live (the sentence again), the tile 0.3 s
-# after that reading has ended
+# the right tile 0.5 s into the explanation (ignored), the chip 0.3 s after the tile is live (the explanation again: [chip-explain]
+# 2026-11-27; it was the sentence), the tile 0.3 s after that line has ended
 TIMELINE = ("(sample) => { window._tl = []; window._taps = []; const S = eval(sample); let liveAt = 0, rereadSeen = false, rereadEnded = 0;"
     " const step = () => { const s = S(); window._tl.push(s); const chip = document.querySelector('.tut-audio'), tile = document.querySelector('.dsc-tile.tTILE');"
     " if (chip && !window._taps.includes('intro') && s.clip === 'FIRST' && s.playing && s.t > FIRST_T) { window._taps.push('intro'); chip.click(); }"
     " if (tile && !window._taps.includes('early') && s.clip === 'explain' && s.playing && s.t > 0.5) { window._taps.push('early'); tile.click(); }"
     " if (s.live && !liveAt) liveAt = s.ms;"
     " if (chip && liveAt && !window._taps.includes('chip') && s.ms - liveAt > 300) { window._taps.push('chip'); chip.click(); }"
-    " if (window._taps.includes('chip') && s.clip === 'sent' && s.playing) rereadSeen = true;"
-    " if (rereadSeen && !rereadEnded && !(s.clip === 'sent' && s.playing)) rereadEnded = s.ms;"
+    " if (window._taps.includes('chip') && s.clip === 'explain' && s.playing) rereadSeen = true;"
+    " if (rereadSeen && !rereadEnded && !(s.clip === 'explain' && s.playing)) rereadEnded = s.ms;"
     " if (tile && rereadEnded && !window._taps.includes('tap') && s.ms - rereadEnded > 300) { window._taps.push('tap'); tile.click(); }"
     " if (s.slide !== 'NEXT' && (s.ms - (window._t0 || (window._t0 = s.ms))) < 120000) requestAnimationFrame(step); }; requestAnimationFrame(step); }"   # runs until the next page (the first frame may come before the page has mounted)
     ).replace("TILE", str(PICK + 1)).replace("FIRST_T", "1" if C["intro"] else "0.5").replace("FIRST", FIRST).replace("NEXT", NEXT)
@@ -477,14 +477,14 @@ with sync_playwright() as p:
               200 <= ms(i_off) - ms(i_xe) <= 650 and 200 <= ms(i_pulse) - ms(i_off) <= 650 and abs(ms(i_live) - ms(i_pulse)) <= 34 and all(s["off"] <= 2 for s in samples) and all(s["lit"] == PICK for s in samples[i_lit:]),
               (round(ms(i_off) - ms(i_xe)), round(ms(i_pulse) - ms(i_off))))
         starts = lambda c: sum(1 for i, s in enumerate(samples) if s["clip"] == c and s["playing"] and (i == 0 or not (samples[i - 1]["clip"] == c and samples[i - 1]["playing"])))
+        starts_before = lambda c, n: sum(1 for i, s in enumerate(samples[:n]) if s["clip"] == c and s["playing"] and (i == 0 or not (samples[i - 1]["clip"] == c and samples[i - 1]["playing"])))   # [chip-explain] the chip says it again later
         check(f"🔊 during the first clip ({FIRST}) and the tile before it is live were ignored (the first clip once before the chip is live, the explanation once; no .done before the live tile)",
               "intro" in taps and "early" in taps and sum(1 for i, s in enumerate(samples[:i_live]) if s["clip"] == FIRST and s["playing"] and (i == 0 or not (samples[i - 1]["clip"] == FIRST and samples[i - 1]["playing"]))) == 1
-              and starts("explain") == 1 and not any(s["done"] for s in samples[:i_live]), (taps, starts(FIRST), starts("explain")))
-        i_rr = start_of("sent", i_live); i_rre = end_of("sent", i_rr)
-        rr = [s for s in samples[i_rr:i_rre] if s["clip"] == "sent" and s["playing"] and s["t"] is not None]
-        off2 = [s for s in rr if s["hot"] not in (lit_want(ST, SE, s["t"]), lit_want(ST, SE, s["t"] - 0.05))]
-        check("🔊 once the tile is live reads the sentence again, each word lit, the tile still pulsing and nothing else changing",
-              "chip" in taps and i_rr > i_live and len(rr) > 20 and not off2 and all(s["pulse"] and s["live"] and s["off"] == 2 and not s["done"] and s["tilesIn"] == 3 for s in rr), f"{len(rr)} samples, {len(off2)} off")
+              and starts_before("explain", i_live) == 1 and not any(s["done"] for s in samples[:i_live]), (taps, starts(FIRST), starts_before("explain", i_live)))
+        i_rr = start_of("explain", i_live); i_rre = end_of("explain", i_rr)
+        rr = [s for s in samples[i_rr:i_rre] if s["clip"] == "explain" and s["playing"] and s["t"] is not None]
+        check("[chip-explain] 🔊 once the tile is live says the EXPLANATION again (the line about the lit, pulsing tile — not the sentence): no word of the sentence lit, the tile still lit and pulsing and nothing else changing",
+              "chip" in taps and i_rr > i_live and len(rr) > 20 and starts("sent") == 1 and all(not s["hot"] and s["lit"] == PICK and s["pulse"] and s["live"] and s["off"] == 2 and not s["done"] and s["tilesIn"] == 3 for s in rr), f"{len(rr)} samples, the sentence's clip {starts('sent')} time(s)")
         i_done = first(lambda s: s["done"], i_rre); i_mark = first(lambda s: s["markIn"], i_live); i_gone = first(lambda s: s["gone"], i_done)
         corr = [e for e in snd if e["kind"] == "media" and e["src"] == "sfx_correct_new.ogg"]
         check("[t2-scene2] tapped: only the BORDER green (the engine's --correct, 3px), the face white, no glow, the mark its blue", look2 == ["rgb(0, 177, 50)", "3px", "rgb(255, 255, 255)", "none", "rgb(0, 47, 118)"], look2)
@@ -729,7 +729,7 @@ with sync_playwright() as p:
         check(f"[t3-scene] the user's sharp pop ({C['box_sfx']} at .8) once, in the bubble's frame, and no soft tone on the page", len(box) == 1 and abs(box[0]["ms"] - ms(i_slot)) <= 50 and box[0]["vol"] == 0.8 and not tones,
               ([(round(e["ms"] - ms(i_slot)), e["vol"]) for e in box], tones[:2]))
     else:
-        box = [e for e in snd if e["kind"] == "tone" and e["f"] == "720" and e["ty"] == "sine" and e["d"] == 0.1 and e["v"] == 0.07]
+        box = [e for e in snd if e["kind"] == "tone" and e["f"] == "720" and e["ty"] == "sine" and e["d"] == 0.1 and e["v"] == 0.07 and e["ms"] <= t_end]   # the page's own (the next page's sentence pops too: [chip-explain]'s longer line now lets T4's run reach G1's)
         check("T1's text pop (the reference's sfxPopSoft) once, in the sentence's frame", len(box) == 1 and abs(box[0]["ms"] - ms(i_rise)) <= 50, [round(e["ms"] - ms(i_rise)) for e in box])
     if C.get("grow"):   # [g3-rope] the growth's sound
         GR = C["grow"]; rope = [e for e in snd if e["kind"] == "media" and e["src"] == GR["sfx"]]; old_g = [e for e in snd if e["kind"] == "media" and e["src"] == "sfx_g3_grow.mp3"]

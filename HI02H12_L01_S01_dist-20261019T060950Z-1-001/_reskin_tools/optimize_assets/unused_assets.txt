@@ -161,3 +161,8 @@ assets/UI/ui_panel_water_bar.png
 assets/UI/ui_star.png
 assets/UI/start_bg.webp
 assets/UI/sw_lg_hint_anim.webp
+
+# -- [no-tap-sfx] (2026-11-27) G4 / P1 / P2 no longer play a sound with the right tap's picture pop (the giggle, the book, the pencils)
+assets/Audio/sfx_g4_giggle.mp3
+assets/Audio/sfx_p1_book.mp3
+assets/Audio/sfx_p2_pencils.mp3

@@ -197,7 +197,11 @@ with sync_playwright() as p:
             k = sl.get("pick", R["pick"]); bx = R["boxes"][k]; tp = R["tips"][k]
             if j: pg.wait_for_function(f"document.querySelectorAll('.stp-slot.gone').length >= {j} && !!document.querySelector('.stp.live')", timeout=8000); pg.wait_for_timeout(300)
             g = fpx(bx[0] + bx[2] / 2, bx[1] + 40); d = fpx(bx[0] + bx[2] / 2 + sl["x"] + sl["w"] / 2 - (bx[0] + tp[0]), bx[1] + 40 + sl["y"] + sl["h"] / 2 - (bx[1] + tp[1]))
-            pg.mouse.move(g[0], g[1]); pg.mouse.down(); pg.wait_for_timeout(80)
+            for _try in range(4):   # [stamp-hold] (2026-11-27) a stamp is taken only while the page is quiet (no line, sound, blink, guidance glide): wait for it; again if the guidance began first
+                pg.wait_for_function("!!document.querySelector('.stp.live') && !document.querySelector('.stp-slot.blink') && !document.querySelector('.stp-stamp.lift') && !isPlaying && !sfxBusy()", timeout=15000, polling=20)
+                pg.mouse.move(g[0], g[1]); pg.mouse.down(); pg.wait_for_timeout(80)
+                if pg.evaluate("!!document.querySelector('.stp-stamp.drag')"): break
+                pg.mouse.up(); pg.wait_for_timeout(300)
             for i in range(1, 13): pg.mouse.move(g[0] + (d[0] - g[0]) * i / 12, g[1] + (d[1] - g[1]) * i / 12); pg.wait_for_timeout(16)
             pg.wait_for_timeout(60); pg.mouse.up()
     stamp_drop(0)

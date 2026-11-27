@@ -3,8 +3,9 @@
 straight (as the dev nav would). The page plays itself: the angled table as the letter page's veil lifts, the bird's entrance (the
 reference title page's, on its whoosh), the instruction with the bird's GIF on the clip's clock and the stamps' glow on its "ठप्पा",
 the bird's exit (backwards, the whoosh again), the camera move onto the overhead table, round 1's sentence read with the word light,
-the box's 3 s blink. From there this script is the child: round 1 — it lets the guidance run (and come again after 7 s), takes hold of
-the guiding stamp mid-glide, drops it far off, drops the wrong stamp on the box, taps a stamp, drops the right stamp on the box off its
+the box's 3 s blink. From there this script is the child: round 1 — it lets the guidance run (and come again after 7 s), presses
+the guiding stamp mid-glide (refused since [stamp-hold] 2026-11-27: no stamp is taken during a line, a sound, the blink, the guidance or a
+stamp's way home), takes it from its place after the guidance, drops it far off, drops the wrong stamp on the box, taps a stamp, drops the right stamp on the box off its
 centre; each later round — the clearing, its stamps' pops at once ([l2-quiet] 2026-11-04: NO line as the round opens), its sentence rising in
 and read, its boxes' blink, no guidance (the round's own line only after 7 s idle), a wrong stamp on the box, then the right one on each box in turn; after the last round
 the finale; a re-run; a mid-way exit with a stamp in hand. [stamp-close] (2026-11-04) the finale = L1's envelope transition backwards, then Figma 792:1253 with the
@@ -196,16 +197,24 @@ with sync_playwright() as p:
     pg.wait_for_function("!document.querySelector('.stp-bird')", timeout=30000, polling=20); until(now(), 120); z17 = shot(pg, "l2_overhead.png")
     pg.wait_for_function("!!document.querySelector('.stp-slot.in')", timeout=15000); ta = pg.evaluate("getComputedStyle(document.querySelector('.stp-stamp.s0')).touchAction")
     pg.wait_for_function("!!document.querySelector('.stp-slot.in:not(.blink)')", timeout=8000, polling=10); zb = shot(pg, "l2_box.png")   # the box standing still after its blink, before the guidance
-    # ---- the child's part, round 1: the guidance runs, comes again after 7 s; a grab mid-guidance; the drops
+    # ---- the child's part, round 1: the guidance runs, comes again after 7 s; a press mid-guidance (refused since [stamp-hold] 2026-11-27:
+    #      no stamp is taken while an automatic animation runs; before, the grab stopped the guidance); the drops
     pg.wait_for_function("!!document.querySelector('.stp-stamp.s1.lift')", timeout=9000); t_h1 = now(); until(t_h1, P["glide"] + 100); shot(pg, "l2_hint.png")
     pg.wait_for_function("!document.querySelector('.stp-stamp.s1.lift')", timeout=8000)
     pg.wait_for_function("!!document.querySelector('.stp-stamp.s1.lift')", timeout=12000); t_h2 = now(); until(t_h2, 700)
-    r = pg.evaluate(RECT, ".stp-stamp.s1"); x, y = fp(r[0] + r[2] / 2, r[1] + r[3] / 2); pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(120)
+    r = pg.evaluate(RECT, ".stp-stamp.s1"); x, y = fp(r[0] + r[2] / 2, r[1] + r[3] / 2); pg.mouse.move(x, y); pg.mouse.down(); t_gp = now(); pg.wait_for_timeout(120)
+    pg.mouse.move(x + 60, y - 40); pg.wait_for_timeout(120); pg.mouse.up(); t_gu = now()   # [stamp-hold] a press and a move on the gliding stamp
+    pg.wait_for_function("!document.querySelector('.stp-stamp.s1.lift') && !isPlaying && !sfxBusy()", timeout=8000); until(now(), 250)
+    r = pg.evaluate(RECT, ".stp-stamp.s1"); x, y = fp(r[0] + r[2] / 2, r[1] + r[3] / 2); pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(120)   # taken from its place, once the guidance is over
     x1, y1 = fp(150, 380)
     for i in range(1, 13): pg.mouse.move(x + (x1 - x) * i / 12, y + (y1 - y) * i / 12); pg.wait_for_timeout(16)
     pg.wait_for_timeout(60); pg.mouse.up(); t_d1 = now(); until(t_d1, 150); wbox = pg.evaluate(RECT, ".stp-stamp.s1"); wbg = pg.evaluate("getComputedStyle(document.querySelector('.stp-stamp.s1')).backgroundColor")
     wshot = shot(pg, "l2_wrong.png"); until(t_d1, P["wiggle"] + P["reset"] + 300)
     drag(g0, on_(0)); t_d2 = now(); until(t_d2, P["wiggle"] + P["reset"] + 300)
+    # [stamp-hold] hint 2's line (this is the 2nd wrong drop; 7.6 s) holds the stamps, and the 7 s idle guidance begins under it (as before)
+    # and holds them too: the tap after both
+    pg.wait_for_function("!isPlaying && !sfxBusy()", timeout=15000, polling=20); until(now(), 150)
+    pg.wait_for_function("!document.querySelector('.stp-stamp.lift') && !isPlaying", timeout=8000, polling=20); until(now(), 350)
     xt, yt = fp(*g1); pg.mouse.move(xt, yt); pg.mouse.down(); pg.wait_for_timeout(80); pg.mouse.move(xt + 3, yt + 2); pg.mouse.up(); t_tap = now(); until(t_tap, 450)
     # [stamp-fit] two drops by the tray: the । stamp set down IN the tray (60 px right, 15 px down of its place) and just ABOVE it (its centre
     # at y 535, on the card's foot, 20 px above the tray's rim) — both must glide home in silence: no buzz, no wiggle, no attempt counted
@@ -230,7 +239,7 @@ with sync_playwright() as p:
         drag(g["h"][L_["wrong"]], g["onto"](L_["wrong"])); rec["t_wrong"] = now(); until(rec["t_wrong"], P["wiggle"] + P["reset"] + 300)
         rec["dones"] = []
         for j in range(nsl):
-            if j: pg.wait_for_function(f"document.querySelectorAll('.stp-slot.gone').length >= {j} && !!document.querySelector('.stp.live')", timeout=8000); until(now(), 300)
+            if j: pg.wait_for_function(f"document.querySelectorAll('.stp-slot.gone').length >= {j} && !!document.querySelector('.stp.live') && !isPlaying && !sfxBusy()", timeout=8000); until(now(), 300)   # [stamp-hold] the chime holds the stamps
             sfx_ = "" if j == 0 else str(j + 1)
             pk = g["PKS"][j]; drag(g["h"][pk], g["onto"](pk, *L_["offs"][j], j)); rec["t_drop"] = now(); until(rec["t_drop"], P["snap"] + P["press"] - 30); shot(pg, f"l2_r{ri}_press{sfx_}.png")
             pg.wait_for_function(f"document.querySelectorAll('.stp-slot.gone').length >= {j + 1}", timeout=8000); until(now(), 450); rec["dones"].append(shot(pg, f"l2_r{ri}_done{sfx_}.png"))
@@ -361,15 +370,20 @@ with sync_playwright() as p:
     gerr = [abs(f["st"][1][2] / S1[2] - size_law(P, LY, [SL], *cen(f["st"][1]))) for f in gl]; gsz = [f["st"][1][2] / S1[2] for f in gl]
     check("[stamp-fit] the guidance's glide sizes the stamp as a drag would: lifted (1.1) as it leaves, shrinking to the box's size as it nears the box (every frame past its first 15 % within .015 of the drag's size there)",
           len(gl) >= 20 and max(gerr) < 0.015 and max(gsz) > P["lift_scale"] - 0.02 and min(gsz) < P["lift_scale"] * FIT1 + 0.03, (len(gl), round(max(gerr), 4) if gerr else None, round(max(gsz), 3) if gsz else None, round(min(gsz), 3) if gsz else None))
-    fg = first(tr, lambda f: has(f["cl"][1], "drag"), since=fh2["t"] if fh2 else 0); ig = tr.index(fg) if fg else -1
+    fh2e = first(tr, lambda f: not has(f["cl"][1], "lift"), since=fh2["t"] + 100) if fh2 else None
+    pressed = [f for f in tr if t_gp - 5 <= f["t"] <= t_gu + 50 and (has(f["cl"][0], "drag") or has(f["cl"][1], "drag"))]
+    check("[stamp-hold] (2026-11-27) a press and a move on the guiding stamp mid-glide do nothing: no stamp in hand, the guidance runs to its end as if untouched (set down glide + hold + back - 150 ms after it began, within 200 ms)",
+          fh2 and fh2e and not pressed and t_gp - fh2["t"] > 500 and t_gu < fh2e["t"] and abs(fh2e["t"] - fh2["t"] - (P["glide"] + P["hold"] + P["back"] - 150)) < 200,
+          (len(pressed), round(t_gp - fh2["t"]) if fh2 else None, round(fh2e["t"] - fh2["t"]) if fh2 and fh2e else None))
+    fg = first(tr, lambda f: has(f["cl"][1], "drag"), since=fh2e["t"] if fh2e else 0); ig = tr.index(fg) if fg else -1
     jump = max(abs(cen(tr[ig]["st"][1])[i] - cen(tr[ig - 1]["st"][1])[i]) for i in (0, 1)) if ig > 0 and tr[ig]["st"][1] and tr[ig - 1]["st"][1] else None
     fd1 = first(tr, lambda f: not has(f["cl"][1], "drag"), since=fg["t"] + 100) if fg else None
     moved = (cen(fd1["st"][1])[0] - cen(fg["st"][1])[0], cen(fd1["st"][1])[1] - cen(fg["st"][1])[1]) if fd1 and fg else None
     want_move = (150 - (r[0] + r[2] / 2), 380 - (r[1] + r[3] / 2))
     sjump = abs((tr[ig]["st"][1][2] - tr[ig - 1]["st"][1][2]) / S1[2] - (size_law(P, LY, [SL], *cen(tr[ig]["st"][1])) - size_law(P, LY, [SL], *cen(tr[ig - 1]["st"][1])))) if ig > 0 and tr[ig]["st"][1] and tr[ig - 1]["st"][1] else None   # [stamp-fit] the size change across the grab frame beyond what the move itself gives (the size law)
-    check("taking hold of the guiding stamp mid-glide stops the guidance where it is (no jump: its centre moves under 10 px across the grab frame, [stamp-fit] its size changing no more than the size law gives for that move: within .01) and it follows the finger (its centre moved with the finger within 8 px)",
-          fg and 0.5 < (fg["t"] - fh2["t"]) / 1000 < 1.3 and jump is not None and jump < 10 and sjump is not None and sjump < 0.01 and moved and abs(moved[0] - want_move[0]) < 8 and abs(moved[1] - want_move[1]) < 8,
-          (round(fg["t"] - fh2["t"]) if fg and fh2 else None, round(jump, 1) if jump is not None else None, round(sjump, 3) if sjump is not None else None, [round(v) for v in moved] if moved else None, [round(v) for v in want_move]))
+    check("taken from its place once the guidance is over, the stamp follows the finger (no jump: its centre moves under 10 px across the grab frame; its centre moved with the finger within 8 px)",
+          fg and fh2e and 0 < fg["t"] - fh2e["t"] < 1500 and jump is not None and jump < 10 and moved and abs(moved[0] - want_move[0]) < 8 and abs(moved[1] - want_move[1]) < 8,
+          (round(fg["t"] - fh2e["t"]) if fg and fh2e else None, round(jump, 1) if jump is not None else None, round(sjump, 3) if sjump is not None else None, [round(v) for v in moved] if moved else None, [round(v) for v in want_move]))
     wrongs = snd("sfx_wrong_new"); fw1 = first(tr, lambda f: has(f["cl"][1], "stp-wrong"), since=fg["t"]) if fg else None
     fback1 = first(tr, lambda f: home(f, 1, S1) and not has(f["cl"][1], "lift"), since=fd1["t"]) if fd1 else None
     check("dropped far off the box: the incorrect buzz sounds as it lands (within 60 ms), it wiggles there (.stp-wrong, the kit's wgNo on its picture), then glides back to its place (set down within 1.4 s), nothing printed",
@@ -558,7 +572,9 @@ with sync_playwright() as p:
     check("[stamp-fit] in every frame of every drag (all rounds) the stamp in hand has the size the drag's law gives where it is: lifted (1.1) away from the boxes, shrinking smoothly as it nears an empty box, the box's size (1.1 x 60/90) over it (within .015; frames far, between and over a box all seen)",
           len(dsz) > 100 and max(derr) < 0.015 and nfar > 20 and nfit > 5 and nmid > 5, (len(dsz), round(max(derr), 4) if derr else None, nfar, nmid, nfit))
     fr1 = first(tr, lambda f: f["round"] == "1")
-    check("the right-hand stamp lifted four times in round 1 (two guidances, the far drop, the right drop): no guidance while the child was at work", fr1 and len([t for t in lifts1 if t < fr1["t"]]) == 4, len([t for t in lifts1 if fr1 and t < fr1["t"]]))
+    check("the right-hand stamp lifted six times in round 1 (three guidances — the third 7 s after the 2nd wrong drop, under hint 2's 7.6 s line, the stamps held meanwhile [stamp-hold] —, "
+          "taken from its place for the far drop (no longer grabbed mid-guidance), the tap, the right drop): no guidance while the child was at work",
+          fr1 and len([t for t in lifts1 if t < fr1["t"]]) == 6, len([t for t in lifts1 if fr1 and t < fr1["t"]]))
     # ==== 9. [stamp-close] after the last round's confetti: L1's envelope transition backwards, then 792:1253 with the glitter (stamp_close_check.py
     #      has every beat against L1's own, frame by frame); here: its moment, its layer under the full veil, its sounds, the landing, the glitter
     C_ = P["close"]; T_ = C_["zoom"] + C_["done_at"]; R0_ = P["close_hold"] - (T_ - (C_["zoom"] + C_["veil_at"] + C_["veil_ms"])); m_ = lambda t: R0_ + T_ - t
@@ -594,7 +610,9 @@ with sync_playwright() as p:
     fg_gaps = [(round(ft[i]), round(ft[i + 1] - ft[i], 1)) for i in range(len(ft) - 1) if ft[i] > 450]
     check("the intro, the bird, the glow, the exit and the camera move run smoothly (the re-run's own frames, nothing read from the page: no gap over 50 ms after the veil's first 0.45 s)", fg_gaps and max(g_[1] for g_ in fg_gaps) < 50,
           (len(ft), max(fg_gaps, key=lambda g_: g_[1]) if fg_gaps else None))
-    pg.wait_for_function("!!document.querySelector('.stp.live')", timeout=30000); xt, yt = fp(*g1); pg.mouse.move(xt, yt); pg.mouse.down(); pg.mouse.move(xt + 60, yt - 80); pg.wait_for_timeout(100)
+    pg.wait_for_function("!!document.querySelector('.stp.live')", timeout=30000)
+    pg.wait_for_function("!!document.querySelector('.stp-stamp.s1.lift')", timeout=9000); pg.wait_for_function("!document.querySelector('.stp-stamp.s1.lift')", timeout=8000); pg.wait_for_timeout(400)   # [stamp-hold] the blink and the guidance hold the stamps: taken after them
+    xt, yt = fp(*g1); pg.mouse.move(xt, yt); pg.mouse.down(); pg.mouse.move(xt + 60, yt - 80); pg.wait_for_timeout(100)
     held = pg.evaluate("document.querySelector('.stp-stamp.s1').className")
     pg.evaluate("mountSlide(CARD.slides.findIndex(s => s.id === 'P2'))"); pg.wait_for_timeout(500); pg.mouse.up(); pg.wait_for_timeout(300); pl = pg.evaluate(PLAYS)
     check("leaving mid-way (to P2) with a stamp in hand: the page's sounds stop, its hook and timers are cleared, its scene is gone, no error", "drag" in held.split() and all(x["paused"] for x in pl if "stamp" in x["src"])

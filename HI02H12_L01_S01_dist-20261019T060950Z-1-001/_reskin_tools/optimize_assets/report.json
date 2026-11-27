@@ -1,6 +1,6 @@
 {
- "quarantined_now": 149,
- "quarantine_list": 149,
+ "quarantined_now": 152,
+ "quarantine_list": 152,
  "files": [
   [
    "assets/Audio/bgm_letter_nostalgia.ogg",
@@ -52,13 +52,6 @@
    "converted "
   ],
   [
-   "assets/Audio/sfx_g4_giggle.mp3",
-   "assets/Audio/sfx_g4_giggle.ogg",
-   33792,
-   8539,
-   "converted "
-  ],
-  [
    "assets/Audio/sfx_letter_magic.ogg",
    "assets/Audio/sfx_letter_magic.ogg",
    68287,
@@ -84,20 +77,6 @@
    "assets/Audio/sfx_next_button.ogg",
    4914,
    1529,
-   "converted "
-  ],
-  [
-   "assets/Audio/sfx_p1_book.mp3",
-   "assets/Audio/sfx_p1_book.ogg",
-   35108,
-   14561,
-   "converted "
-  ],
-  [
-   "assets/Audio/sfx_p2_pencils.mp3",
-   "assets/Audio/sfx_p2_pencils.ogg",
-   553378,
-   129840,
    "converted "
   ],
   [
@@ -2291,8 +2270,8 @@
   "assets/UI/sw_head_tryagain.webp",
   "assets/UI/sw_head_tryagain_anim.webp"
  ],
- "bytes_before": 83491593,
- "bytes_after": 48811468,
- "manifest_files": 200,
- "manifest_bytes": 23996755
+ "bytes_before": 83340519,
+ "bytes_after": 48660250,
+ "manifest_files": 197,
+ "manifest_bytes": 23843815
 }

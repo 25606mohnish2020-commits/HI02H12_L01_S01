@@ -5200,6 +5200,96 @@ css += """
 .start-gate .sg-fig .sg-btn.ready::after{content:"";position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;
   background:url("assets/UI/btn-play-waiting.svg") 0 0 / 1px 1px no-repeat;}
 """
+# ---------- [chip-wait] / [chip-explain] / [chip-hold] / [no-tap-sfx] / [stamp-hold] (asked 2026-11-27, five items, "rest keep everything
+#            exactly the same"):
+#   1. [chip-wait] T2, T3, T4 and G1, G2, G3: "the speaker button should only get enabled after all the VOs are over of the page work
+#      flow". The engine greyed the 🔊 chip (.vo-disabled: .58, no tap) only while a line sounded, so between the page's lines (the intro
+#      -> the sentence, the blink and the tiles' pops, the explanation's lead-in) it looked live though it took no tap (state.demoRunning).
+#      PUNCT_SCENE now puts .chip-wait on its chip as it mounts and syncSpeakerDisabled counts it as disabled (the same .vo-disabled look
+#      and aria-disabled: no new CSS); it goes when the page's lines are over — T2-T4 at arm() (after the explanation: the right tile lit,
+#      pulsing, the child's), G1-G3 as the first tile becomes the child's (armTile: 0.3 s after the sentence's clip).
+#   2. [chip-explain] T2-T4: "when the user taps on the speaker button icon on these pages then the vo about the correct option which is
+#      showing highlight and the pulsating animation should play instead of the sentence vo and the synced highlighted animation": the
+#      chip says the page's explanation (data.explain.audio: vo_demo1/2/3_explain), no word light; the tile stays lit and pulsing, and a
+#      tap on it still cuts the line and answers (as it cut the sentence).
+#   3. [chip-hold] G1-G3: "when the speaker button is tapped and the vo starts playing at that time no options should be tapable ... once
+#      that vo is over only then the options should become tapable": while the line the chip started sounds (chipAudio: the instruction
+#      line) a tile tap does nothing (no wiggle, no buzz, no attempt). The 7 s idle repeat of the same line is NOT held (a tester found
+#      taps dead during it before: [tap-lock]'s narrowing to feedback only), the hint lines were held already (fbAudio).
+#   4. [no-tap-sfx] G4, P1, P2: "remove the sound effect synced with the image animation on the correct option tap i.e of the girl child
+#      laugh, pencils and the book": data.tap_sfx (and P2's tap_sfx_from) dropped from the card, so [g4-giggle] / [p1-book] /
+#      [p2-pencils]'s hook never fires; the picture's pop is untouched. The three files are quarantined (optimize_assets/
+#      unused_assets.txt), not deleted: remove those lines and restore the keys to bring them back.
+#   5. [stamp-hold] L2: (a) "if the wrong responce is registered once and the incorrect sound comes once then the user should not be able
+#      to use that wrong stamp at that wrong place ... once the wrong attempt gets registered then the wrong stamp will reset its location.
+#      from there"; (b) "if a vo or automatic animation is being played then at that time the user should not be able to drag any stamp or
+#      tap anything during that time". A stamp is taken (pointerdown) only while the page is quiet: no line sounding (isPlaying: a round's
+#      sentence, the 7 s reminder, hints 2 / 3, शाबाश), no feedback sound (sfxBusy: the wrong buzz, the chime), no guidance glide
+#      (hinting), no blink (the boxes' 3 s as a round opens), and no stamp on its way home after a drop (settling: a wrong drop's wiggle
+#      and glide home, P.wiggle + P.reset; a tray drop's glide, P.reset; a touch's, 220 ms). So a wrong stamp is the child's again only
+#      once it is back in the tray. Before, a stamp could be taken mid-blink, mid-guidance (it stopped the glide), during a line, and a
+#      wrong one mid-wiggle or on its way home. The release of a wrong drop's hold is scheduled after its hint timer (same delay, FIFO),
+#      so hint 2 / 3's line has begun before the stamps are free and a quick grab cannot skip it. ----------
+js = rep1(js, "    const disabled = !!isPlaying;\n",
+          "    const disabled = !!isPlaying || c.classList.contains(\"chip-wait\");   // [chip-wait] a page may hold its chip until its own lines are over\n",
+          "chip-wait: syncSpeakerDisabled")
+js = rep1(js, """      const card = host.closest(".tut-card"); if(card){ card.classList.add("sfig-round", "sfig-scene"); if(d.variant) card.classList.add("dsc-v-" + d.variant); }   // [t3-scene] the variant's geometry by CSS\n""",
+          """      const card = host.closest(".tut-card"); if(card){ card.classList.add("sfig-round", "sfig-scene"); if(d.variant) card.classList.add("dsc-v-" + d.variant); }   // [t3-scene] the variant's geometry by CSS
+      // [chip-wait] the 🔊 chip greyed and untappable (the engine's .vo-disabled, via syncSpeakerDisabled) until the page's lines are over:
+      // arm() on T2-T4 (after the explanation), the first armTile on G1-G3 (after the sentence's clip)
+      const waitChip = card && card.querySelector(".tut-audio"), chipWait = (on)=>{ if(waitChip){ waitChip.classList.toggle("chip-wait", on); syncSpeakerDisabled(waitChip); } };
+      chipWait(true);\n""", "chip-wait: PUNCT_SCENE mount")
+js = rep1(js, """        armed = true; state.demoRunning = false; setSwMood("point");\n""",
+          """        armed = true; state.demoRunning = false; setSwMood("point"); chipWait(false);   // [chip-wait] the page's lines are over: the chip is live\n""",
+          "chip-wait: T2-T4 arm")
+js = rep1(js, """      state.replayAudio = ()=>{ if(!armed || isPlaying || !alive()) return; sfigNarrate(L, alive, ()=>{}); };""",
+          """      state.replayAudio = ()=>{ if(!armed || isPlaying || !alive()) return; if(X.audio) say(A(X.audio), ()=>{}); else sfigNarrate(L, alive, ()=>{}); };   // [chip-explain] the line about the lit, pulsing tile (data.explain.audio; was the sentence with its word light)""",
+          "chip-explain: T2-T4 replay")
+js = rep1(js, """      let live = false, fbAudio = null, hintHand = null;\n""",
+          """      let live = false, fbAudio = null, hintHand = null, chipAudio = null;   // [chip-hold] chipAudio: the line the 🔊 chip started\n""",
+          "chip-hold: G1-G3 state")
+js = rep1(js, """        if(!live){ live = true; state.demoRunning = false; setSwMood("point");\n""",
+          """        if(!live){ live = true; state.demoRunning = false; setSwMood("point"); chipWait(false);   // [chip-wait] the page's lines are over: the chip is live\n""",
+          "chip-wait: G1-G3 armTile")
+js = rep1(js, """          state.replayAudio = ()=>{ if(!live || isPlaying || sfxBusy() || hintHand || !alive()) return; say(A(d.intro_audio), ()=>{}); };""",
+          """          state.replayAudio = ()=>{ if(!live || isPlaying || sfxBusy() || hintHand || !alive()) return; say(A(d.intro_audio), ()=>{}); chipAudio = currentAudio; };   // [chip-hold] no tile answers while it sounds""",
+          "chip-hold: G1-G3 replay")
+js = rep1(js, """        if(sfxBusy() || (isPlaying && currentAudio && currentAudio === fbAudio)) return;   // [tap-lock]\n""",
+          """        if(sfxBusy() || (isPlaying && currentAudio && (currentAudio === fbAudio || currentAudio === chipAudio))) return;   // [tap-lock]; [chip-hold] nor while the chip's line sounds\n""",
+          "chip-hold: G1-G3 pickTap")
+for _k in ("G4", "P1", "P2"):   # [no-tap-sfx]
+    SL[_k]["data"].pop("tap_sfx", None); SL[_k]["data"].pop("tap_sfx_from", None)
+# ---------- [no-tap-pop] (asked 2026-11-27, a follow-up: "At pages 12 G4, 13 P1 and 14 P2 of this file remove the pop type of animation of the
+#            images on these pages on the correct responce from the user"): SENT_PICK's ok() no longer adds .p2-pop (p2BirdPop1s: 1 s, up to
+#            1.045 and back) to the picture (the side row's card, popEl) on the right tap — first try or the guided tap after the reveal. The
+#            instruction's own pop-and-hold (.p6-pop, with the 5 s idle repeat) is untouched; one already running when the right tap comes
+#            finishes on its own (ok() used to cut it for .p2-pop: removing it now would snap the picture from 1.03 back to 1). Everything
+#            else of the right tap as before: the green mark, the 1 s hold, the ding, the confetti, the praise and the sentence's line. ----------
+js = rep1(js, """        popEl.classList.remove("p6-pop"); popEl.classList.add("p2-pop"); setTimeout(()=> popEl.classList.remove("p2-pop"), POP_MS + 250);\n""",
+          """        // [no-tap-pop] (2026-11-27) no picture pop on the right tap (was .p2-pop: p2BirdPop1s, 1 s); an instruction pop already running finishes on its own\n""",
+          "no-tap-pop: SENT_PICK ok()")
+js = rep1(js, """      let live = false, acted = false, solved = false, hinting = false, drag = null, idleIv = null, lastAct = 0, hintT = [];\n""",
+          """      let live = false, acted = false, solved = false, hinting = false, drag = null, idleIv = null, lastAct = 0, hintT = [];
+      // [stamp-hold] a stamp is taken only while the page is quiet: no line, no feedback sound, no guidance glide, no blink, no stamp on
+      // its way home after a drop (settling: each drop's glide home holds the stamps for its length — a wrong drop's for its wiggle too)
+      let settling = 0;
+      const settle = (ms)=>{ settling++; at(ms, ()=>{ settling = Math.max(0, settling - 1); }); };
+      const stampBusy = ()=> isPlaying || sfxBusy() || hinting || settling > 0 || !!(R && R.slots.some(o=> o.el.classList.contains("blink")));\n""",
+          "stamp-hold: state")
+js = rep1(js, """          if(!live || solved || drag || !R || (e.button != null && e.button > 0)) return;\n""",
+          """          if(!live || solved || drag || !R || (e.button != null && e.button > 0)) return;
+          if(stampBusy()) return;   // [stamp-hold] not while a line / sound / glide / blink / a stamp's way home is on\n""",
+          "stamp-hold: pointerdown")
+js = rep1(js, """          if(e.type === "pointercancel" || dr.moved < P.tap_px){ putBack(s, 220); return; }""",
+          """          if(e.type === "pointercancel" || dr.moved < P.tap_px){ putBack(s, 220); settle(220); return; }""",
+          "stamp-hold: touch")
+js = rep1(js, """          if(!hit && onTray(tipX, tipY)){ putBack(s, P.reset); return; }""",
+          """          if(!hit && onTray(tipX, tipY)){ putBack(s, P.reset); settle(P.reset); return; }""",
+          "stamp-hold: tray drop")
+js = rep1(js, """        at(P.wiggle, ()=>{ if(!(drag && drag.el === s)){ s.classList.remove("stp-wrong"); putBack(s, P.reset); } });\n""",
+          """        at(P.wiggle, ()=>{ if(!(drag && drag.el === s)){ s.classList.remove("stp-wrong"); putBack(s, P.reset); } });
+        settle(P.wiggle + P.reset);   // [stamp-hold] the wrong stamp (and the others) wait until it is home; after the hint timer above: its line starts first\n""",
+          "stamp-hold: wrong drop")
 # ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
 #            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
 #            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"

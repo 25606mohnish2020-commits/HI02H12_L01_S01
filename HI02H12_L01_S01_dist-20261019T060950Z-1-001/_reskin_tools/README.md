@@ -3792,6 +3792,56 @@ and start the exact same pulsting animation as before.")
 - `../_before_play_wait/` holds the dist's three files ([tab-pause]'s build) and build.py, README.md, title_check.py,
   unused_assets.txt (tools/).
 
+[chip-wait] + [chip-explain] + [chip-hold] + [no-tap-sfx] + [stamp-hold] (2026-11-27, one message, five items: "1. At pages 6 T2, 7 T3 and
+8 T4 ... the speaker button should only get enabled after all the VOs are over of the page work flow and when the user taps on the speaker
+button icon on these pages then the vo about the correct option which is showing highlight and the pulsating animation should play instead
+of the sentence vo and the synced highlighted animation. 2. At Page 9 G1, 10 G2 and 11 G3 ... the speaker button should only get enabled
+after all the VOs are over of the page work flow and ... when the speaker button is tapped and the vo starts playing at that time no options
+should be tapable ... once that vo is over only then the options should become tapable. 3. At pages 12 G4, 13 P1 and 14 P2 ... remove the
+sound effect synced with the image animation on the correct option tap i.e of the girl child laugh, pencils and the book ... 4. At Page 16
+L2 ... once the wrong attempt gets registered then the wrong stamp will reset its location. from there. 5. At Page 16 L2 ... if a vo or
+automatic animation is being played then at that time the user should not be able to drag any stamp or tap anything during that time.")
+All in one build.py section (after [play-wait]), rep1 patches + three card keys dropped; no CSS change.
+- [chip-wait] (T2-T4, G1-G3: PUNCT_SCENE): the engine greyed the 🔊 chip (.vo-disabled: opacity .58, pointer-events none, aria-disabled)
+  only while a line SOUNDED, so in the gaps between the page's lines (the intro -> the sentence, the blink and the tiles' pops, the
+  explanation's lead-in) it looked live although it took no tap (state.demoRunning). The module now puts .chip-wait on its chip as it
+  mounts, and syncSpeakerDisabled counts .chip-wait as disabled (one engine line), so the chip wears the same .vo-disabled look from the
+  page's first frame; .chip-wait goes when the page's lines are over: T2-T4 in arm() (after the explanation: the right tile lit, pulsing,
+  the child's), G1-G3 in the first armTile (the first tile the child's, 0.3 s after the sentence's clip). After that the engine's usual
+  rule again: greyed while any line sounds (a hint, the chip's own line), live otherwise.
+- [chip-explain] (T2-T4): the chip's line is now the page's explanation (data.explain.audio: vo_demo1_explain "सरल वाक्य में बात पूरी होने
+  पर हम पूर्णविराम का प्रयोग करते हैं ।", vo_demo2_explain, vo_demo3_explain) instead of the sentence with its word light; no word is lit,
+  the right tile stays lit and pulsing. A tap on the tile during it still cuts it and answers (as it cut the sentence; not asked).
+- [chip-hold] (G1-G3): chipAudio = the line the chip started (the instruction, vo_g1_intro); pickTap returns while it sounds (no wiggle,
+  no buzz, no attempt, no mark), as it already did for the feedback lines (fbAudio). NOT held: the 7 s idle repeat of the same line
+  ([pick-idle]: a tester found taps dead during the repeating instruction before - [tap-lock]'s narrowing), so a tap there still cuts it
+  and answers.
+- [no-tap-sfx] (G4, P1, P2): data.tap_sfx (G4 sfx_g4_giggle, P1 sfx_p1_book, P2 sfx_p2_pencils + its tap_sfx_from) dropped from the card:
+  [g4-giggle]'s hook never fires; the picture's pop (p2-pop), the 1 s hold, the ding, the confetti and the lines are untouched. The three
+  files are quarantined (optimize_assets/unused_assets.txt, their .mp3 names: the list is applied before the Opus conversion) and their
+  stale .ogg removed from the dist: the preload is 197 files (was 200). To bring them back: remove the three lines + the build.py loop.
+- [stamp-hold] (L2): a stamp is taken (pointerdown) only while the page is quiet - stampBusy() = a line sounding (isPlaying: a round's
+  sentence, the 7 s reminder, hint 2 / 3, शाबाश), a feedback sound (sfxBusy: the wrong buzz, the chime between boxes), the guidance glide
+  (hinting), the boxes' blink (a .stp-slot.blink: 3 s as a round opens), or a stamp on its way home after a drop (settling: a wrong drop
+  holds for P.wiggle + P.reset = 950 ms, the wiggle where it fell + the glide home; a tray drop for P.reset; a touch for 220 ms). So a
+  wrong stamp can be taken again only from its place in the tray (item 4: before, it could be caught mid-wiggle or mid-glide and dropped
+  again). A wrong drop's release is scheduled after its hint timer (same delay, FIFO timers), so hint 2 / 3's line has begun before the
+  stamps are free: a quick grab can no longer skip it. Before (item 5), the stamps were the child's from the blink's first frame, and a
+  grab during the guidance stopped it where it was; now the guidance runs to its end. Pointer moves / ups of a refused press do nothing.
+- [no-tap-pop] (a follow-up the same day: "At pages 12 G4, 13 P1 and 14 P2 of this file remove the pop type of animation of the images on
+  these pages on the correct responce from the user"): SENT_PICK's ok() no longer adds .p2-pop (p2BirdPop1s: 1 s, up to 1.045 and back)
+  to the picture (the side row's card) on the right tap - first try or the guided tap. The instruction's own pop-and-hold (.p6-pop, with
+  the 5 s idle repeat) is untouched; one already running as the right tap comes finishes on its own (ok() used to cut it for .p2-pop;
+  cutting it with nothing after would snap the picture from 1.03 to 1). The .p2-pop CSS stays (speakPrompt still names the class).
+  The dist diff: that one line of app.js. `../_before_no_tap_pop/` = the [chip-wait] build + its build.py / README.md (tools/).
+- Checks: chip_wait_check.py (new, all eleven parts; file:// or http_run.py). scene_check.py's T2-T4 chip step now expects the explanation
+  (no word lit, the sentence's clip once); stamp_check.py presses the gliding stamp (refused: the guidance runs to its end), takes it after
+  the guidance, waits for hint 2's line before its tap, for the chime before a round's next box, and for the blink + guidance before the
+  re-run's exit grab; smoke.py's stamp drops wait for a quiet page (and retry if the guidance began first); g4_check.py's "no tap sound"
+  covers all three files.
+  Checked: CHECKS_PLACEHOLDER
+- `../_before_chip_wait/` holds the dist's three files ([play-wait]'s build) and build.py, README.md, unused_assets.txt (tools/).
+
 Rebuilding after a card/content change
 1. Edit the ORIGINAL card in `../_before_reskin/index.html` (the build always starts from there),
    or edit `build.py` for chrome/CSS changes.
@@ -3821,6 +3871,9 @@ Checking it (needs Python 3.12, `pip install playwright`, and Chrome installed)
 
 - `python -I -X utf8 play_wait_check.py ../HI02H12_L01_S01_dist/index.html out` — [play-wait] / [no-translate]: the title page's
   speaker chip holding the play button (grey, still, untappable) for exactly its line, and the do-not-translate head.
+- `python -I -X utf8 chip_wait_check.py ../HI02H12_L01_S01_dist/index.html out [T2,T3,T4,G1,G2,G3,G1idle,G4,P1,P2,L2]` — [chip-wait] /
+  [chip-explain] / [chip-hold] / [no-tap-sfx] / [stamp-hold]: the T2-G3 chip greyed until the page's lines are over, its line (the
+  explanation on T2-T4), no tile tap during it on G1-G3, no tap sound on G4/P1/P2, no stamp taken on L2 while anything plays.
 
 In the browser: open `index.html?dev=1` for the slide-jump bar (bottom-right) and the signal banner;
 `index.html?slide=N` mounts slide N directly.
