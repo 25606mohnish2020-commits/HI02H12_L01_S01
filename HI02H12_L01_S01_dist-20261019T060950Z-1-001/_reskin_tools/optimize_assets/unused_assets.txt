@@ -131,7 +131,6 @@ assets/UI/audio.webp
 assets/UI/btn-finish.svg
 assets/UI/btn-play-round-waiting.svg
 assets/UI/btn-play-round.svg
-assets/UI/btn-play-waiting.svg
 assets/UI/hint.webp
 assets/UI/hint_active.webp
 assets/UI/nudge_tap.webp

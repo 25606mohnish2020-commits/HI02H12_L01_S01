@@ -3364,3 +3364,11 @@ body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
    words are, for the pop), lit in the words' orange with their pop (the read word's .p2-word.on look; G1-G3's .dsc-tile.lit .dsc-sym) */
 .stage.sent-page .sent-opt .so-pill .p2-mk{display:inline-block;transform-origin:50% 60%;}
 .stage.sent-page .sent-opt .so-pill .p2-mk.lit{color:#E86A00;animation:p2WordPop .28s ease-out 1;}
+
+/* [play-wait] (2026-11-27) the cover's play button while the speaker chip's line sounds: the reference's waiting art (grey and white),
+   no breathing, no tap; beats .sg-breathe's animation and the vo-lock rule's pointer-events:auto (0,5,0 against 0,4,0 / 0,4,1) */
+.start-gate .sg-fig .sg-btn.ready.sg-wait{background-image:url("assets/UI/btn-play-waiting.svg") !important;animation:none !important;pointer-events:none !important;cursor:default !important;}
+/* ...its art loaded with the gold one (an unseen 1 px layer): a background swap to a file not yet in the page paints NO button until it
+   arrives, and online (Vercel: max-age=0) that is a round trip at the first tap */
+.start-gate .sg-fig .sg-btn.ready::after{content:"";position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;
+  background:url("assets/UI/btn-play-waiting.svg") 0 0 / 1px 1px no-repeat;}

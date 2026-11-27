@@ -3752,6 +3752,46 @@ The title page in order: the welcome alone, the symbols' flight, a badge pop as 
 - `../_before_title_seq/` holds the dist's three files ([pick-vo]'s build) and build.py, title_check.py, README.md, cover_fly_js.js
   (tools/).
 
+[no-translate] + [play-wait] (2026-11-27, one message: "1. When any user opens the vercel link of this file in any other device then At the
+title page of this file the translate pop up should not come. 2. when the user tapps on the speaker button icon at the title page of this
+file then at tht time when the vo is played, the play button at the title page should stop the pulsating animation and should get grey
+and white disabled and it should become untapable during that vo is being played and once the vo is over then it should again get enabled
+and start the exact same pulsting animation as before.")
+- [no-translate]: the page's head (build.py, the html template) says "do not translate": `<html lang="hi" translate="no">` and
+  `<meta name="google" content="notranslate">` - the meta Chrome / Edge / Android Chrome read before offering "Translate this page?", and
+  the standard attribute. lang stays "hi" (the Devanagari fonts and screen readers go by it). The pop-up itself is browser UI: no
+  automated test can show it; the check proves the served bytes and the DOM.
+- [play-wait]: a new IIFE after the cover's (build.py, rep1 after the bird's click line) + one CSS rule. While the line a press on the
+  speaker chip (or the bird, whose tap is vo.click()) starts is sounding, #sgBtn carries .sg-wait and `disabled`:
+  `.start-gate .sg-fig .sg-btn.ready.sg-wait` = background-image btn-play-waiting.svg (the reference kit's own waiting art: the same
+  116-unit disc as btn-play.svg, grey face #E9E9EE..#C6C6CE, grey triangle #8B8B95, white rim), animation none (it stands at scale 1),
+  pointer-events none + cursor default (a tap falls through to the card, as the reference's waiting button let it); specificity 0,5,0
+  beats .sg-breathe's animation (0,4,0) and the vo-lock rule's pointer-events:auto (0,4,1). At the line's end the class goes and
+  .sg-breathe's sgBtnPulse 1.4 s starts afresh from 0 % - the same rule as before. Driven off isPlaying (setPlaying -> body classes,
+  a MutationObserver): the hold comes when the line is on and ends wherever it ends (natural end, stopAudio, a failed clip's silent
+  beat). GOTCHA found by the check: when the welcome autoplayed, the cover's FIRST gesture is the engine's once-only landing fallback
+  (window pointerdown -> playLanding) - a first tap on the chip replays the line on its pointerdown, the chip greys (pointer-events none)
+  under the finger, and usually no click ever reaches it. So the hold arms on the chip's pointerdown AND its click (and the bird's
+  pointerdown), and comes only once a line is on (a press that plays nothing holds nothing; an arm expires after 1.5 s). Not armed:
+  a tap elsewhere on the cover (that first-gesture fallback can replay the welcome too: unchanged), the gate's lines after the play tap.
+  The grey art is loaded with the gold one by an unseen 1x1 px ::after layer on the ready button: a background swap to a file the page
+  has not used yet paints NO button until it arrives (online, max-age=0: a revalidation round trip at the first tap). The file was in
+  optimize_assets/unused_assets.txt (quarantined): that line is removed, so the dist ships it and the preloader lists it (200 files).
+- Checks: play_wait_check.py (new; file:// and http_run.py) - [no-translate] the served head + the DOM; A the button as before (gold,
+  sgBtnPulse 1.4s infinite, tappable), the grey art's layer present (over HTTP: fetched with the gold one), never held through the first
+  welcome; B the chip as the first gesture (line started on pointerdown) -> held at once: .sg-wait + disabled, btn-play-waiting.svg,
+  animation none, pointer-events none, scale exactly 1 for 1 s, painted grey inside the disc (no gold, no navy), a real tap and a
+  click() launch nothing, the line goes on; C its natural end frees it within 60 ms (measured 0 ms: same mutation), gold, tappable,
+  sgBtnPulse restarted (currentTime < 400 ms), scale back to 1.04, never held without a line; B2 the chip again (line on its click) the
+  same; H a press that slides off plays nothing and holds nothing; D the bird holds it, stopAudio frees it; E the play tap opens the
+  lesson, no hold through the gate; G autoplay blocked (a phone): the first tap plays the welcome, then the chip's click holds it.
+  Checked: the unchanged tools first rebuilt the dist byte for byte (git clean; the Ek-aur-Anek clone re-cloned, 677222f). Then
+  play_wait_check 39/39 over file:// and 39/39 over HTTP (http_run.py: the grey art fetched with the gold one), title_check 51/51,
+  smoke 53/53; a second rebuild gives the same three files. The dist diff = the head's two changes, the IIFE, the two CSS rules and
+  btn-play-waiting.svg in the preload manifest (+ the file).
+- `../_before_play_wait/` holds the dist's three files ([tab-pause]'s build) and build.py, README.md, title_check.py,
+  unused_assets.txt (tools/).
+
 Rebuilding after a card/content change
 1. Edit the ORIGINAL card in `../_before_reskin/index.html` (the build always starts from there),
    or edit `build.py` for chrome/CSS changes.
@@ -3778,6 +3818,9 @@ Checking it (needs Python 3.12, `pip install playwright`, and Chrome installed)
   every page over HTTP, the failure paths (blocked / stalled / revoked files, a welcome that never loads, file://), layers per page;
   `python -I -X utf8 http_run.py <check.py> ../HI02H12_L01_S01_dist/index.html [args]` runs any check above over HTTP (the online path:
   the preloader and its blob URLs); `python -I -X utf8 optimize_sizes.py <old dist> ../HI02H12_L01_S01_dist [<repo>]` — sizes.
+
+- `python -I -X utf8 play_wait_check.py ../HI02H12_L01_S01_dist/index.html out` — [play-wait] / [no-translate]: the title page's
+  speaker chip holding the play button (grey, still, untappable) for exactly its line, and the do-not-translate head.
 
 In the browser: open `index.html?dev=1` for the slide-jump bar (bottom-right) and the signal banner;
 `index.html?slide=N` mounts slide N directly.

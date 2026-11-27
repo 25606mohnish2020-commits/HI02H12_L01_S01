@@ -5149,10 +5149,66 @@ js = rep1(js, "session_ms: Date.now() - this.startedAt,", "session_ms: " + WALL 
 assert js.count("duration_ms: Date.now() - GameBus.startedAt") == 2, "tab-pause: duration_ms"   # two copies before the [optimize] prune (one in dead code)
 js = js.replace("duration_ms: Date.now() - GameBus.startedAt", "duration_ms: " + WALL + " - GameBus.startedAt")
 tab_pause_head = ('<style id="sgPauseCss">\n' + tab_pause_css.strip() + '\n</style>\n<script id="sgPauseJs">\n' + tab_pause_js.strip() + '\n</script>\n')
+# ---------- [play-wait] (asked 2026-11-27: "when the user tapps on the speaker button icon at the title page of this file then at tht time
+#            when the vo is played, the play button at the title page should stop the pulsating animation and should get grey and white
+#            disabled and it should become untapable during that vo is being played and once the vo is over then it should again get
+#            enabled and start the exact same pulsting animation as before"). The chip's tap (and the bird's, which is vo.click()) puts
+#            the button in .sg-wait for as long as the line it starts sounds: the reference's own waiting art (dun_assets/UI/
+#            btn-play-waiting.svg, the same 116-unit disc as btn-play.svg: grey face, grey triangle, white rim), no animation, no tap
+#            (pointer-events none + disabled; it overrides the vo-lock rule that lets the tap through while a line speaks). When the
+#            line is over .sg-wait goes: the gold art, the tap, and .sg-breathe's sgBtnPulse starting afresh (the same rule as before).
+#            Driven off the engine's isPlaying (setPlaying -> body classes): the hold comes when the pressed chip's line is on and ends
+#            wherever that line ends (its natural end, stopAudio, a failed clip's silent beat); a press that starts no line holds
+#            nothing. Armed on the chip's pointerdown as well as its click: when the welcome autoplayed, the cover's first gesture
+#            replays it on pointerdown (the engine's once-only landing fallback) and the chip, greyed at once, never gets the click.
+#            The first welcome is untouched (the button is not there yet), and so are a tap elsewhere on the cover and the gate's
+#            lines after the play tap (only the chip / the bird arm the hold). ----------
+js = rep1(js, """    bird.addEventListener("click", ()=>{ if(vo && !vo.classList.contains("sg-vo-off") && !isPlaying) vo.click(); });
+  }
+})();
+""", """    bird.addEventListener("click", ()=>{ if(vo && !vo.classList.contains("sg-vo-off") && !isPlaying) vo.click(); });
+  }
+})();
+/* ---- [play-wait] (2026-11-27) while the line the cover's speaker chip (or the bird) replays sounds, the play button waits: grey and
+   white (btn-play-waiting.svg), still, untappable; at the line's end it is gold, tappable and breathing again (see build.py) ---- */
+(function(){ "use strict";
+  const b = $("sgBtn"), vo = $("sgVo"), bird = $("sgMascot"); if(!b || !vo) return;
+  // armed: the chip (or the bird) was just pressed (performance.now()); wait: the line that press started sounds. A press starts the
+  // line on its pointerdown when it is the cover's first gesture (the engine's once-only landing fallback: the chip then goes
+  // pointer-events none under the finger and no click reaches it), else on the chip's click; so both arm, and the hold itself comes
+  // only when the line is on (a press that plays nothing holds nothing; it expires after 1.5 s).
+  let armed = 0, wait = false;
+  const cover = ()=> document.body.classList.contains("is-start");
+  const hold = on=>{ wait = on; b.classList.toggle("sg-wait", on); b.disabled = on; };
+  const step = ()=>{
+    if(wait){ if(!isPlaying || !cover()){ armed = 0; hold(false); } return; }
+    if(armed && isPlaying && cover()){ if(performance.now() - armed > 1500){ armed = 0; return; } hold(true); } };
+  const arm = (e)=>{ if(!cover() || !b.classList.contains("ready") || vo.classList.contains("sg-vo-off")) return;
+    if(e.type === "pointerdown" && isPlaying) return;   // a press while some line already sounds starts nothing
+    armed = performance.now(); step(); };
+  vo.addEventListener("pointerdown", arm); vo.addEventListener("click", arm);
+  if(bird) bird.addEventListener("pointerdown", arm);   // the bird's tap is the chip's (vo.click())
+  new MutationObserver(step).observe(document.body, { attributes:true, attributeFilter:["class"] });
+})();
+""", "play-wait: after the cover IIFE")
+css += """
+/* [play-wait] (2026-11-27) the cover's play button while the speaker chip's line sounds: the reference's waiting art (grey and white),
+   no breathing, no tap; beats .sg-breathe's animation and the vo-lock rule's pointer-events:auto (0,5,0 against 0,4,0 / 0,4,1) */
+.start-gate .sg-fig .sg-btn.ready.sg-wait{background-image:url("assets/UI/btn-play-waiting.svg") !important;animation:none !important;pointer-events:none !important;cursor:default !important;}
+/* ...its art loaded with the gold one (an unseen 1 px layer): a background swap to a file not yet in the page paints NO button until it
+   arrives, and online (Vercel: max-age=0) that is a round trip at the first tap */
+.start-gate .sg-fig .sg-btn.ready::after{content:"";position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;
+  background:url("assets/UI/btn-play-waiting.svg") 0 0 / 1px 1px no-repeat;}
+"""
+# ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
+#            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
+#            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"
+#            (the Devanagari fonts and the screen reader go by it). ----------
 html = f"""<!doctype html>
-<html lang="hi">
+<html lang="hi" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate"><!-- [no-translate] no "Translate this page?" pop-up on any browser / device -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><!-- [24a N9] pinch-zoom lock: a child two-finger-zooms the game off-centre in any real browser without it -->
 <title>SwiftPAL · {card['skill_code']} · {title_hi}</title>
 <link rel="icon" href="data:,"><!-- [optimize] no icon file: the browser's own /favicon.ico request 404'd on every load -->

@@ -1,6 +1,6 @@
 {
- "quarantined_now": 150,
- "quarantine_list": 150,
+ "quarantined_now": 149,
+ "quarantine_list": 149,
  "files": [
   [
    "assets/Audio/bgm_letter_nostalgia.ogg",
@@ -2291,8 +2291,8 @@
   "assets/UI/sw_head_tryagain.webp",
   "assets/UI/sw_head_tryagain_anim.webp"
  ],
- "bytes_before": 83488705,
- "bytes_after": 48805881,
- "manifest_files": 199,
- "manifest_bytes": 23994100
+ "bytes_before": 83491593,
+ "bytes_after": 48811468,
+ "manifest_files": 200,
+ "manifest_bytes": 23996755
 }
