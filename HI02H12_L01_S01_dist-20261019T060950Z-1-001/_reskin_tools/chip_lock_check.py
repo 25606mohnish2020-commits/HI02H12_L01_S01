@@ -13,10 +13,12 @@ T0 / T2-T4 / G1-G3 / G4 / P1 / P2 (one line): once the page's own lines are over
    the lock is off in the first frame after the line; then the page answers a tap as before.
 T0B / T1 / T1B / T1C (the chip's replay is several lines with gaps): the lock (and the chip greyed) in EVERY frame from the click to the
    end of the replay's last line, gaps included; a click on the chip in a gap starts nothing; off in the first frame after the last line.
+G4 / P1 / P2 [prompt-hold] (asked next): the page's FIRST instruction holds the page the same way — a tap on the right and on a wrong
+   pill during it reaches nothing (not answered, no attempt), it plays once and whole, the hold off in the first frame after it.
 G4 / P1 / P2 [bird-back]: the bird's opening face is sw_head_talking.webp; each wrong tap -> the try-again face while its feedback line
    sounds (the 3rd: the hint face, hint 3) -> the opening face again in the first frame after that line (all three wrong taps); then the
    guided right tap finishes the page.
-MISC: the lines the page says by itself never lock (G4's opening + idle repeat); a press whose replay starts no line holds nothing; the dev
+MISC: the idle repeats never lock (G4's 5 s repeat: a tap during it still answers); a press whose replay starts no line holds nothing; the dev
    bar (?dev=1) works during a lock and the page change drops it; a kept hold with 8 s of silence lets go.
 """
 import sys, pathlib
@@ -216,13 +218,21 @@ with sync_playwright() as p:
         if not want(PAGE): continue
         pg, errs = fresh(b); sl = pg.evaluate(f"CARD.slides.find(s => s.id === '{PAGE}')"); d = sl["data"]; A = sl["audio"]; clip = A["prompt"] + ".ogg"
         pg.evaluate(SAMPLER); t0 = pg.evaluate(GOTO, PAGE)
-        pg.wait_for_function(f"!isPlaying && currentAudio && currentAudio.src.includes('{A['prompt']}')", timeout=20000, polling=20); pg.wait_for_timeout(250)
         labels = pg.evaluate("[...document.querySelectorAll('#slideHost .so-pill')].map(p => p.textContent.trim())")
         opt = {o["label_hi"]: o for o in d["options"]}; right = next(i for i, l in enumerate(labels) if opt[l].get("correct")); wrong = [i for i in range(len(labels)) if i != right]
         cell = lambda i: pg.evaluate("(i) => { const r = document.querySelectorAll('#slideHost .opt-cell')[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }", i)
+        # [prompt-hold] the first time the instruction sounds: nothing takes a tap (the right pill, a wrong pill), it plays on
+        pg.wait_for_function(f"isPlaying && currentAudio && currentAudio.src.includes('{A['prompt']}') && currentAudio.currentTime > 0.5", timeout=10000, polling=20)
+        d0 = pg.evaluate("Object.assign({}, window._doc)"); tap(pg, cell(right)); pg.wait_for_timeout(250); tap(pg, cell(wrong[0])); pg.wait_for_timeout(250); m0 = snap(pg)
+        st0 = pg.evaluate("[!!document.querySelector('#slideHost .opt-cell.correct'), !!document.querySelector('#slideHost .opt-cell.crossed'), state.attempts || 0]")
+        check(f"{PAGE}: [prompt-hold] while the page's first instruction ({clip}) sounds, a tap on the right pill and on a wrong one do nothing (reach nothing, not answered, no attempt), the line plays on — before, a tap cut it and answered",
+              m0["doc"] == d0 and m0["lock"] and m0["sh"] == "block" and m0["playing"] and m0["src"] == clip and not m0["paused"] and st0 == [False, False, 0], (m0, st0))
+        pg.wait_for_function(f"!isPlaying && currentAudio && currentAudio.src.includes('{A['prompt']}')", timeout=20000, polling=20); pg.wait_for_timeout(250)
+        judge_single(pg, PAGE, t0, clip)
+        pi = [x for x in plays_since(pg, t0) if x.startswith("vo_")]
+        check(f"{PAGE}: [prompt-hold] the first instruction played once, whole (nothing cut it)", pi == [clip], pi)
         s0 = samples(pg, t0, PAGE); bird0 = s0[0]["bird"] if s0 else None
         check(f"{PAGE}: the bird's opening face is the still talking head (sw_head_talking.webp)", bird0 == "sw_head_talking.webp" and all(x["bird"] == bird0 for x in s0), (bird0, sorted({x['bird'] for x in s0})))
-        check(f"{PAGE}: no lock in any frame of the page's own instruction", not any(x["lock"] for x in s0))
         tc = pg.evaluate(NOW); tap(pg, pg.evaluate(CENTRE, "#audioChip"))
         pg.wait_for_function(f"isPlaying && currentAudio && currentAudio.src.includes('{clip}')", timeout=4000, polling=20); pg.wait_for_timeout(400)
         d1 = pg.evaluate("Object.assign({}, window._doc)"); tap(pg, cell(right)); pg.wait_for_timeout(300); m = snap(pg)
@@ -263,8 +273,8 @@ with sync_playwright() as p:
         opt = {o["label_hi"]: o for o in sl["data"]["options"]}; wrong = next(i for i, l in enumerate(labels) if not opt[l].get("correct"))
         pg.evaluate("(i) => document.querySelectorAll('#slideHost .opt-cell')[i].dataset.w = '1'", wrong)
         tap(pg, pg.evaluate(CENTRE, "#slideHost .opt-cell[data-w]")); pg.wait_for_timeout(200)
-        s = samples(pg, t0, "G4")
-        check("MISC: G4's opening instruction and its 5 s idle repeat never lock, and a tap during the repeat still answers (cut + counted, as before)",
+        s = samples(pg, ti, "G4")
+        check("MISC: G4's 5 s idle repeat of the instruction (not the first time) never locks, and a tap during it still answers (cut + counted, as before)",
               not any(x["lock"] for x in s) and pg.evaluate("state.attempts") == 1, (sum(x["lock"] for x in s), pg.evaluate("state.attempts")))
         # a press whose replay starts no line holds nothing
         pg.wait_for_function("!isPlaying && !sfxBusy() && !state.hintActive", timeout=20000, polling=20); pg.wait_for_timeout(200)
@@ -279,8 +289,11 @@ with sync_playwright() as p:
         tap(pg, pg.evaluate(CENTRE, "#audioChip")); pg.wait_for_function("document.body.classList.contains('chip-lock') && isPlaying", timeout=3000, polling=10)
         nxt = pg.evaluate("""() => { const b = [...document.querySelectorAll('#devNav .dev-nav-btn')].find(x => x.textContent === '▶'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }""")
         tap(pg, nxt); pg.wait_for_timeout(400)
-        check("MISC: during a lock the dev bar (?dev=1) still works (▶ -> P1) and the page change drops the lock",
-              pg.evaluate("CARD.slides[state.idx].id") == "P1" and not pg.evaluate("document.body.classList.contains('chip-lock')"), pg.evaluate("[CARD.slides[state.idx].id, document.body.classList.contains('chip-lock')]"))
+        jr = pg.evaluate("[CARD.slides[state.idx].id, document.body.classList.contains('chip-lock'), isPlaying, currentAudio ? currentAudio.src.split('/').pop() : null]")
+        check("MISC: during a lock the dev bar (?dev=1) still works (▶ -> P1) and the page change drops G4's lock (P1 holds only for its own first instruction, [prompt-hold])",
+              jr[0] == "P1" and (not jr[1] or (jr[2] and A["prompt"].replace("g4", "p1") in (jr[3] or ""))), jr)
+        pg.wait_for_function("!isPlaying", timeout=20000, polling=20); pg.wait_for_timeout(100)
+        check("MISC: ...and once P1's instruction is over P1 is free", not pg.evaluate("document.body.classList.contains('chip-lock')"))
         # a kept hold with 8 s of silence lets go
         pg.wait_for_function("!isPlaying", timeout=20000, polling=20)
         pg.evaluate("() => { state.locked = true; stopAudio(); chipLockOn(); window._rel = chipLockKeep(); chipLockStarted(); window._k0 = performance.now(); }")

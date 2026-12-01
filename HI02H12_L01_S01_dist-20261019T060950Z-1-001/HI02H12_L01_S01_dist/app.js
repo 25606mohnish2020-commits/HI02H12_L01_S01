@@ -3318,7 +3318,7 @@ const SlideModules = {
         }
         setTimeout(idleTick, 100);
       };
-      speakPrompt(false);
+      chipLockOn(); speakPrompt(false); chipLockStarted();   // [prompt-hold] the first time the instruction sounds nothing takes a tap (the chip's hold, [chip-lock]), until it is over
       idleTick();
 
       const report = (it, ok)=> GameBus.sendQuestionAnswered(slide, { is_correct: ok, score: ok && state.attempts === 0 ? 1 : 0,

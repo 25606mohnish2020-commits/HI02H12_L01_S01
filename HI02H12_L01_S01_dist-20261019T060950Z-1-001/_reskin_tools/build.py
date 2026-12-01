@@ -5422,6 +5422,17 @@ css += """
 #chipLockShield{display:none;position:fixed;inset:0;z-index:99998;background:transparent;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent;}
 body.chip-lock #chipLockShield{display:block;}
 """
+# ---------- [prompt-hold] (asked 2026-12-01, the next message: "In this file at pages 12 G4, 13 P1 and 14 P2 when the first time vo is
+#            being played then at that time nothing should be tapable. No option should be tapable at that time, they should become
+#            tapable only after the vo is over."): SENT_PICK's opening instruction (speakPrompt(false) at the mount: vo_g4_prompt /
+#            vo_p1_prompt / vo_p2_prompt) now plays under the same hold as a chip's line ([chip-lock]): every tap swallowed, the shield
+#            over the page, from the mount until that line is over (off in the frame it ends: its natural end, a failed clip's silent
+#            beat; a page change drops it). Before, a pill tap during it cut it short and answered ([tap-lock]: "the instruction is no
+#            feedback"). Unchanged: the 5 s idle repeats of the same line (not "the first time": a tap still cuts them and answers, as
+#            testers asked) and the chip's replay ([chip-lock] already). ----------
+js = rep1(js, """      speakPrompt(false);
+      idleTick();\n""", """      chipLockOn(); speakPrompt(false); chipLockStarted();   // [prompt-hold] the first time the instruction sounds nothing takes a tap (the chip's hold, [chip-lock]), until it is over
+      idleTick();\n""", "prompt-hold: SENT_PICK's first instruction")
 # ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
 #            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
 #            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"
