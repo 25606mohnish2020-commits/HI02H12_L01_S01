@@ -5290,6 +5290,138 @@ js = rep1(js, """        at(P.wiggle, ()=>{ if(!(drag && drag.el === s)){ s.clas
           """        at(P.wiggle, ()=>{ if(!(drag && drag.el === s)){ s.classList.remove("stp-wrong"); putBack(s, P.reset); } });
         settle(P.wiggle + P.reset);   // [stamp-hold] the wrong stamp (and the others) wait until it is home; after the hint timer above: its line starts first\n""",
           "stamp-hold: wrong drop")
+# ---------- [chip-lock] + [bird-back] (asked 2026-12-01, one message, "Rest keep everything exactly the same in this file"):
+#   1. [chip-lock] "if the activated speaker button icon is tapped by the user, then the vo is being played in the bg and during that Vo
+#      nothing should be tapable by the user untill that vo is over. apply this at all the pages containing the speaker button icon".
+#      The pages with a speaker chip: the cover (.sg-vo, and the bird, whose tap is the chip's), T0, T0B, T1, T1B, T1C, T2-T4, G1-G3
+#      (the card's .tut-audio) and G4, P1, P2 (the header's #audioChip); L1, L2 and the end screen have none. An engine-wide hold,
+#      _chipLock: it comes when a press on an ACTIVE chip starts a line (replaySlideAudio; the cover: [play-wait]'s .sg-wait) and goes
+#      the moment that line is over (setPlaying(false): its natural end, stopAudio, a failed clip's silent beat). While it is on, every
+#      tap is swallowed at the window's capture phase (pointer / mouse / touch / click: so neither a target's handler nor a document-level
+#      hit test — the cover's sky stars, P2's padded guided tap — sees it) and a transparent shield (#chipLockShield, z 99998) lies over
+#      the page (no hover / press look, no pointer cursor under the finger). The chip itself stays greyed (.vo-disabled) for the whole
+#      hold. What it changes: T2-T4 the lit tile no longer answers during the chip's explanation (a tap cut it and answered); G4/P1/P2
+#      the pills no longer answer during the chip's instruction (a tap cut it and answered); the cover's stars no longer pop during the
+#      chip's welcome; T0B / T1 / T1B / T1C the chip's replay is several lines with short gaps — the modules keep the hold over the gaps
+#      (chipLockKeep) and let it go as the last line ends (the chip no longer looks live, and takes no tap, between those lines).
+#      Already so and unchanged: the cover's play button ([play-wait]), G1-G3's tiles ([chip-hold]), आगे (hidden during a replay).
+#      NOT held: the lines the pages say by themselves (the openings, the idle repeats — G1-G3's 7 s, G4/P1/P2's 5 s, the engine's
+#      reminder —, the feedback lines: they keep their own rules), and a press that starts no line holds nothing. The dev bar (?dev=1)
+#      stays usable. A page change drops the hold; a replay chain that never ends lets go after 8 s of silence.
+#   2. [bird-back] G4, P1, P2: "if the wong option is tapped by the user then after the feedback vo is over, the bird in the title bar
+#      should get back to its initial state as it was in the beginning". A wrong pill sets the header bird's try-again face
+#      (setSwMood("tryagain"), sw_head_tryagain_anim) and it stayed until the right tap; now, as each wrong tap's feedback line ends
+#      (the 1st: try_again; the 2nd: hint2 — or the read-out where a page has none; the 3rd: hint3, after the hint face), the bird is
+#      back to the page's opening face (setSwMood("talk"): the still sw_head_talking.webp, as on entry). Nothing else of the feedback. ----------
+js = rep1(js, "let isPlaying=false, currentAudio=null, _audioGen=0, _voStart=0, _landingVoHasPlayed=false;\n",
+          """let isPlaying=false, currentAudio=null, _audioGen=0, _voStart=0, _landingVoHasPlayed=false;
+let _chipLock = null;   // [chip-lock] the hold a tap on an active speaker chip puts on the page while its line sounds (see chipLockOn)
+""", "chip-lock: state")
+js = rep1(js, """    const disabled = !!isPlaying || c.classList.contains("chip-wait");   // [chip-wait] a page may hold its chip until its own lines are over\n""",
+          """    const disabled = !!isPlaying || c.classList.contains("chip-wait") || !!_chipLock;   // [chip-wait] a page may hold its chip until its own lines are over; [chip-lock] and through its own replay\n""",
+          "chip-lock: syncSpeakerDisabled")
+js = rep1(js, """function setPlaying(on){\n""", """/* [chip-lock] (2026-12-01) WHILE THE LINE A TAP ON AN ACTIVE SPEAKER CHIP STARTED IS SOUNDING, NOTHING TAKES A TAP. chipLockOn() before
+   the chip's replay runs, chipLockStarted() after it: a replay that started no line drops the hold at once (nothing painted); else it
+   lasts while a line sounds (setPlaying -> chipLockCheck) and, for a replay of several lines, while the module keeps it over the gaps
+   between them (chipLockKeep() -> its release, called as the last line ends). Every tap is swallowed at the window's capture phase
+   (before any target or document-level listener) and #chipLockShield lies over the page; the 🔊 chip stays greyed; the dev bar is free.
+   A page change drops it (mountSlide); a kept hold with 8 s of silence lets go (a chain that never reports its end must not freeze the
+   page). The lines a page says by itself are not held: only a chip press arms this. */
+function chipLockOn(){
+  if(!_chipLock){
+    _chipLock = { starting: 0, chain: 0, quiet: 0 };
+    let sh = document.getElementById("chipLockShield");
+    if(!sh){ sh = document.createElement("div"); sh.id = "chipLockShield"; sh.setAttribute("aria-hidden", "true"); document.body.appendChild(sh); }
+    document.body.classList.add("chip-lock");
+    const L = _chipLock, watch = ()=>{ if(_chipLock !== L) return;
+      if(isPlaying || !L.chain) L.quiet = 0; else if(!L.quiet) L.quiet = performance.now(); else if(performance.now() - L.quiet > 8000){ chipLockOff(); return; }
+      setTimeout(watch, 250); };
+    setTimeout(watch, 250);
+  }
+  _chipLock.starting++;
+}
+function chipLockStarted(){ const L = _chipLock; if(!L) return; L.starting = Math.max(0, L.starting - 1); chipLockCheck(); }
+function chipLockCheck(){ const L = _chipLock; if(!L || L.starting || isPlaying || L.chain > 0) return; chipLockOff(); }
+function chipLockOff(){ if(!_chipLock) return; _chipLock = null; document.body.classList.remove("chip-lock"); syncSpeakerDisabled(); }
+function chipLockKeep(){ const L = _chipLock; if(!L) return null; L.chain++; let done = false;
+  return ()=>{ if(done) return; done = true; if(_chipLock !== L) return; L.chain = Math.max(0, L.chain - 1); chipLockCheck(); }; }
+["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchstart", "touchend"].forEach(t=>
+  window.addEventListener(t, (e)=>{
+    if(!_chipLock || !e.isTrusted) return;
+    const tg = e.target; if(tg && tg.closest && tg.closest("#devNav")) return;   // the dev bar (?dev=1) is no part of the lesson
+    e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false }));
+function setPlaying(on){\n""", "chip-lock: helpers")
+js = rep1(js, """  document.querySelectorAll(".audio-chip, .tut-audio, .sg-vo, .read-whole-btn").forEach(c => c.classList.toggle("playing", on && !isMuted));
+  syncSpeakerDisabled();\n""", """  document.querySelectorAll(".audio-chip, .tut-audio, .sg-vo, .read-whole-btn").forEach(c => c.classList.toggle("playing", on && !isMuted));
+  chipLockCheck();   // [chip-lock] the chip's line is over: the page takes taps again
+  syncSpeakerDisabled();\n""", "chip-lock: setPlaying")
+js = rep1(js, """  state.replayAudio = null;   // a module may set a slide-specific replay""",
+          """  chipLockOff();   // [chip-lock] a page change ends any hold
+  state.replayAudio = null;   // a module may set a slide-specific replay""", "chip-lock: mountSlide")
+js = rep1(js, """    if(state.replayAudio){ state.replayAudio(); navUnlock(); } else autoPlayChain(slide, navUnlock);\n""",
+          """    chipLockOn();   // [chip-lock] nothing takes a tap while the line this press starts sounds (dropped at once if it starts none)
+    if(state.replayAudio){ state.replayAudio(); navUnlock(); } else autoPlayChain(slide, navUnlock);
+    chipLockStarted();\n""", "chip-lock: replaySlideAudio")
+# T0B: the replay = the two sentences, the explanation, the moral (0.4-0.6 s gaps) -> kept over the gaps, let go as the moral ends
+js = rep1(js, """      let run = 0;
+      const armNav = ()=>{ if(!alive()) return; setNavActive(true); setSwMood("point"); };\n""",
+          """      let run = 0, chipRel = null;   // [chip-lock] chipRel: the chip's hold kept over the replay's gaps, let go as its last line ends
+      const chipLet = ()=>{ if(chipRel){ chipRel(); chipRel = null; } };
+      const armNav = ()=>{ chipLet(); if(!alive()) return; setNavActive(true); setSwMood("point"); };\n""", "chip-lock: T0B state")
+js = rep1(js, """        const mine = ++run; const live = ()=> mine === run && alive();
+        setNavActive(false);   // a replay hides आगे until its narration has ended\n""",
+          """        const mine = ++run; const live = ()=> mine === run && alive();
+        chipLet(); chipRel = chipLockKeep();   // [chip-lock] (null unless the chip started this)
+        setNavActive(false);   // a replay hides आगे until its narration has ended\n""", "chip-lock: T0B readAll")
+js = rep1(js, """                  ()=> setTimeout(()=>{ if(live()) armNav(); }, 300), live); }, 500);""",
+          """                  ()=>{ chipLet(); setTimeout(()=>{ if(live()) armNav(); }, 300); }, live); }, 500);   // [chip-lock] the last line is over""",
+          "chip-lock: T0B moral end")
+# T1 / T1B / T1C: the replay = the name, the use, the example (0.3 s gaps + the example's rise) -> let go as the example's clip ends (armNav)
+js = rep1(js, """      let run = 0;
+      const armNav = ()=>{ if(!alive()) return; state.demoRunning = false; setNavActive(true); setSwMood("point"); };\n""",
+          """      let run = 0, chipRel = null;   // [chip-lock] chipRel: the chip's hold kept over the replay's gaps, let go as its last line ends
+      const chipLet = ()=>{ if(chipRel){ chipRel(); chipRel = null; } };
+      const armNav = ()=>{ chipLet(); if(!alive()) return; state.demoRunning = false; setNavActive(true); setSwMood("point"); };\n""", "chip-lock: T1 state")
+js = rep1(js, """        const mine = ++run, live = ()=> mine === run && alive();
+        state.demoRunning = true;   // the chip is ignored until the page has been read; a replay hides आगे meanwhile\n""",
+          """        const mine = ++run, live = ()=> mine === run && alive();
+        chipLet(); chipRel = chipLockKeep();   // [chip-lock] (null unless the chip started this)
+        state.demoRunning = true;   // the chip is ignored until the page has been read; a replay hides आगे meanwhile\n""", "chip-lock: T1 readAll")
+# the cover: [play-wait]'s hold (the play button waiting for the chip's / the bird's line) is the cover's chip lock too
+js = rep1(js, """  if(bird) bird.addEventListener("pointerdown", arm);   // the bird's tap is the chip's (vo.click())
+  new MutationObserver(step).observe(document.body, { attributes:true, attributeFilter:["class"] });
+})();
+""", """  if(bird) bird.addEventListener("pointerdown", arm);   // the bird's tap is the chip's (vo.click())
+  new MutationObserver(step).observe(document.body, { attributes:true, attributeFilter:["class"] });
+})();
+/* ---- [chip-lock] (2026-12-01) the cover: while the play button waits for the line the chip (or the bird) started ([play-wait]'s .sg-wait),
+   nothing on the cover takes a tap either — the sky's stars, the bird, the chip: the engine's chip lock, let go as that line ends ---- */
+(function(){ "use strict";
+  const b = $("sgBtn"); if(!b) return;
+  new MutationObserver(()=>{ if(b.classList.contains("sg-wait") && isPlaying && !_chipLock){ chipLockOn(); chipLockStarted(); } })
+    .observe(b, { attributes:true, attributeFilter:["class"] });
+})();
+""", "chip-lock: the cover")
+# [bird-back] G4 / P1 / P2: the title-bar bird back to the page's opening face as each wrong tap's feedback line ends
+js = rep1(js, """            if(audioFor(slide, "hint2")){ play(audioFor(slide, "hint2"), ()=> it.cell.classList.remove("crossed")); fbAudio = currentAudio; markLights(currentAudio); return; }""",
+          """            if(audioFor(slide, "hint2")){ play(audioFor(slide, "hint2"), ()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); fbAudio = currentAudio; markLights(currentAudio); return; }   // [bird-back] the bird's opening face again as the line ends""",
+          "bird-back: hint2")
+js = rep1(js, """            review(()=> it.cell.classList.remove("crossed")); return; }\n""",
+          """            review(()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); return; }   // [bird-back]\n""",
+          "bird-back: review")
+js = rep1(js, """          play(audioFor(slide, "try_again"), ()=> it.cell.classList.remove("crossed")); fbAudio = currentAudio;""",
+          """          play(audioFor(slide, "try_again"), ()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); fbAudio = currentAudio;   // [bird-back] the bird's opening face again as the line ends;""",
+          "bird-back: try_again")
+js = rep1(js, """        if(audioFor(slide, "hint3")){ play(audioFor(slide, "hint3"), ()=>{}); fbAudio = currentAudio; }""",
+          """        if(audioFor(slide, "hint3")){ play(audioFor(slide, "hint3"), ()=> setSwMood("talk")); fbAudio = currentAudio; }   // [bird-back] after the hint face, the opening face as the line ends;""",
+          "bird-back: hint3")
+css += """
+/* [chip-lock] (2026-12-01) while the line a tap on the speaker chip started is sounding: a clear layer over the whole page (the taps
+   themselves are swallowed in app.js); under the dev bar (99999), over every page and the cover */
+#chipLockShield{display:none;position:fixed;inset:0;z-index:99998;background:transparent;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent;}
+body.chip-lock #chipLockShield{display:block;}
+"""
 # ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
 #            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
 #            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"

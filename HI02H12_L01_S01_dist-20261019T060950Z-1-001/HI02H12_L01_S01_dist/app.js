@@ -448,6 +448,7 @@ const GameBus = window.GameBus = {
 
 /* ---------- 3. AUDIO ---------- */
 let isPlaying=false, currentAudio=null, _audioGen=0, _voStart=0, _landingVoHasPlayed=false;
+let _chipLock = null;   // [chip-lock] the hold a tap on an active speaker chip puts on the page while its line sounds (see chipLockOn)
 let isMuted = false;
 let backgroundMusic=null, bgmFadeFrame=0;
 const BGM_VOLUME=.20, BGM_VO_VOLUME=.085;
@@ -467,12 +468,43 @@ function syncSpeakerDisabled(root=document){
   const selector = ".audio-chip, .tut-audio, .sg-vo, .read-whole-btn";
   const speakers = root.matches?.(selector) ? [root] : [...(root.querySelectorAll?.(selector) || [])];
   speakers.forEach(c=>{
-    const disabled = !!isPlaying || c.classList.contains("chip-wait");   // [chip-wait] a page may hold its chip until its own lines are over
+    const disabled = !!isPlaying || c.classList.contains("chip-wait") || !!_chipLock;   // [chip-wait] a page may hold its chip until its own lines are over; [chip-lock] and through its own replay
     c.classList.toggle("vo-disabled", disabled);
     c.setAttribute("aria-disabled", String(disabled));
     if(c.matches("button")) c.disabled = disabled;
   });
 }
+/* [chip-lock] (2026-12-01) WHILE THE LINE A TAP ON AN ACTIVE SPEAKER CHIP STARTED IS SOUNDING, NOTHING TAKES A TAP. chipLockOn() before
+   the chip's replay runs, chipLockStarted() after it: a replay that started no line drops the hold at once (nothing painted); else it
+   lasts while a line sounds (setPlaying -> chipLockCheck) and, for a replay of several lines, while the module keeps it over the gaps
+   between them (chipLockKeep() -> its release, called as the last line ends). Every tap is swallowed at the window's capture phase
+   (before any target or document-level listener) and #chipLockShield lies over the page; the 🔊 chip stays greyed; the dev bar is free.
+   A page change drops it (mountSlide); a kept hold with 8 s of silence lets go (a chain that never reports its end must not freeze the
+   page). The lines a page says by itself are not held: only a chip press arms this. */
+function chipLockOn(){
+  if(!_chipLock){
+    _chipLock = { starting: 0, chain: 0, quiet: 0 };
+    let sh = document.getElementById("chipLockShield");
+    if(!sh){ sh = document.createElement("div"); sh.id = "chipLockShield"; sh.setAttribute("aria-hidden", "true"); document.body.appendChild(sh); }
+    document.body.classList.add("chip-lock");
+    const L = _chipLock, watch = ()=>{ if(_chipLock !== L) return;
+      if(isPlaying || !L.chain) L.quiet = 0; else if(!L.quiet) L.quiet = performance.now(); else if(performance.now() - L.quiet > 8000){ chipLockOff(); return; }
+      setTimeout(watch, 250); };
+    setTimeout(watch, 250);
+  }
+  _chipLock.starting++;
+}
+function chipLockStarted(){ const L = _chipLock; if(!L) return; L.starting = Math.max(0, L.starting - 1); chipLockCheck(); }
+function chipLockCheck(){ const L = _chipLock; if(!L || L.starting || isPlaying || L.chain > 0) return; chipLockOff(); }
+function chipLockOff(){ if(!_chipLock) return; _chipLock = null; document.body.classList.remove("chip-lock"); syncSpeakerDisabled(); }
+function chipLockKeep(){ const L = _chipLock; if(!L) return null; L.chain++; let done = false;
+  return ()=>{ if(done) return; done = true; if(_chipLock !== L) return; L.chain = Math.max(0, L.chain - 1); chipLockCheck(); }; }
+["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchstart", "touchend"].forEach(t=>
+  window.addEventListener(t, (e)=>{
+    if(!_chipLock || !e.isTrusted) return;
+    const tg = e.target; if(tg && tg.closest && tg.closest("#devNav")) return;   // the dev bar (?dev=1) is no part of the lesson
+    e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false }));
 function setPlaying(on){
   // the dynamic Swiftie sits header-left; the audio chips pulse to signal playback. r4/F1: share the
   // .playing toggle across the header chip AND the tut-card replay chip (the header is hidden in the
@@ -489,6 +521,7 @@ function setPlaying(on){
   document.body.classList.toggle("vo-lock", !!on);
   if(on) _voStart = Date.now();   // drag VO-gate 4s safety: stamp when a VO began so a stalled clip can't soft-lock the tiles
   document.querySelectorAll(".audio-chip, .tut-audio, .sg-vo, .read-whole-btn").forEach(c => c.classList.toggle("playing", on && !isMuted));
+  chipLockCheck();   // [chip-lock] the chip's line is over: the page takes taps again
   syncSpeakerDisabled();
   syncNavButton();
   /* [h01 local] RULING_no_tapping_during_VO (Yasir 2026-07-29). The tap gate already refused taps
@@ -2322,8 +2355,9 @@ const SlideModules = {
       $("navBtn").onclick = ()=> completeSlide(true);
       setSwMood("talk");
       const alive = ()=> fig.isConnected;
-      let run = 0;
-      const armNav = ()=>{ if(!alive()) return; setNavActive(true); setSwMood("point"); };
+      let run = 0, chipRel = null;   // [chip-lock] chipRel: the chip's hold kept over the replay's gaps, let go as its last line ends
+      const chipLet = ()=>{ if(chipRel){ chipRel(); chipRel = null; } };
+      const armNav = ()=>{ chipLet(); if(!alive()) return; setNavActive(true); setSwMood("point"); };
       const reset = ()=>{ sents.forEach(s=> s.classList.remove("hl")); marks.forEach(m=> m.classList.remove("on")); };
       /* [relisten-sfx] (2026-11-01) T1's text sounds ([recap-sfx]: the reference hi02h11l02s04-file5 page 2's sfxPopSoft, the
          engine's own _tone): each sentence gets the soft pop as it rises in — only on a real appearance, so the 🔊 replay (the
@@ -2347,6 +2381,7 @@ const SlideModules = {
       };
       const readAll = ()=>{
         const mine = ++run; const live = ()=> mine === run && alive();
+        chipLet(); chipRel = chipLockKeep();   // [chip-lock] (null unless the chip started this)
         setNavActive(false);   // a replay hides आगे until its narration has ended
         reset();   // [word-sync] a replay keeps the sentences on screen
         // [relisten-pinki] the explanation: each sentence lit (lifted, on its yellow) as its meaning is told; then the moral:
@@ -2355,7 +2390,7 @@ const SlideModules = {
           if(!multi || !d.moral_audio){ armNav(); return; }
           setTimeout(()=>{ if(!live()) return;
             speak(A(d.moral_audio), d.moral_cue != null ? [d.moral_cue] : [], ()=> marks.forEach(m=> m.classList.add("on")),
-                  ()=> setTimeout(()=>{ if(live()) armNav(); }, 300), live); }, 500);
+                  ()=>{ chipLet(); setTimeout(()=>{ if(live()) armNav(); }, 300); }, live); }, 500);   // [chip-lock] the last line is over
         };
         const explain = ()=>{
           if(!multi || !d.explain_audio){ moral(); return; }
@@ -2444,8 +2479,9 @@ const SlideModules = {
       $("navBtn").onclick = ()=> completeSlide(true);
       setSwMood("talk");
       const alive = ()=> fig.isConnected;
-      let run = 0;
-      const armNav = ()=>{ if(!alive()) return; state.demoRunning = false; setNavActive(true); setSwMood("point"); };
+      let run = 0, chipRel = null;   // [chip-lock] chipRel: the chip's hold kept over the replay's gaps, let go as its last line ends
+      const chipLet = ()=>{ if(chipRel){ chipRel(); chipRel = null; } };
+      const armNav = ()=>{ chipLet(); if(!alive()) return; state.demoRunning = false; setNavActive(true); setSwMood("point"); };
       // a clip with nothing to light: it sounds, then onEnd (a watchdog stops a stalled clip, as sfigNarrate's)
       const say = (src, live, onEnd)=>{
         if(!src){ onEnd(); return; }
@@ -2481,6 +2517,7 @@ const SlideModules = {
       if(d.pic_decode){ const im = pic.querySelector("img"); if(im && im.decode) im.decode().catch(()=>{}); }
       const readAll = ()=>{
         const mine = ++run, live = ()=> mine === run && alive();
+        chipLet(); chipRel = chipLockKeep();   // [chip-lock] (null unless the chip started this)
         state.demoRunning = true;   // the chip is ignored until the page has been read; a replay hides आगे meanwhile
         setNavActive(false);
         keeps.forEach(k=> k.el.classList.remove("keep"));   // [word-sync] a replay keeps everything on screen; the kept light goes until it is lit again
@@ -3310,10 +3347,10 @@ const SlideModules = {
           state.hintActive = false;
           if(state.attempts >= maxA){ reveal(); return; }
           if(state.attempts >= 2){ state.scaffoldLevel = Math.max(state.scaffoldLevel, 2);
-            if(audioFor(slide, "hint2")){ play(audioFor(slide, "hint2"), ()=> it.cell.classList.remove("crossed")); fbAudio = currentAudio; markLights(currentAudio); return; }   // [vo-rec3] the deck's hint 2 line; [mark-lit] its marks lit while it speaks
-            review(()=> it.cell.classList.remove("crossed")); return; }
+            if(audioFor(slide, "hint2")){ play(audioFor(slide, "hint2"), ()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); fbAudio = currentAudio; markLights(currentAudio); return; }   // [bird-back] the bird's opening face again as the line ends   // [vo-rec3] the deck's hint 2 line; [mark-lit] its marks lit while it speaks
+            review(()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); return; }   // [bird-back]
           state.scaffoldLevel = Math.max(state.scaffoldLevel, 1);
-          play(audioFor(slide, "try_again"), ()=> it.cell.classList.remove("crossed")); fbAudio = currentAudio;   // [tap-lock] feedback: no other pill answers while it speaks
+          play(audioFor(slide, "try_again"), ()=>{ it.cell.classList.remove("crossed"); setSwMood("talk"); }); fbAudio = currentAudio;   // [bird-back] the bird's opening face again as the line ends;   // [tap-lock] feedback: no other pill answers while it speaks
         });
       }
       // the 2nd wrong tap: every pill read out, one by one in row order, each lifted while its line speaks
@@ -3336,7 +3373,7 @@ const SlideModules = {
         items.forEach(x=>{ x.cell.classList.remove("crossed"); if(x !== right) x.cell.classList.add("opt-dim"); });
         right.cell.classList.add("opt-guided");
         GameBus.emit("answer_revealed", { slide_id: slide.id, phase: slide.phase, attempts: state.attempts, reason: "wrong" });
-        if(audioFor(slide, "hint3")){ play(audioFor(slide, "hint3"), ()=>{}); fbAudio = currentAudio; }   // [vo-rec] "यह सही वाक्य है, इसपर टैप कीजिए" — the hand follows once it is quiet; [tap-lock] feedback: nothing answers while it speaks
+        if(audioFor(slide, "hint3")){ play(audioFor(slide, "hint3"), ()=> setSwMood("talk")); fbAudio = currentAudio; }   // [bird-back] after the hint face, the opening face as the line ends;   // [vo-rec] "यह सही वाक्य है, इसपर टैप कीजिए" — the hand follows once it is quiet; [tap-lock] feedback: nothing answers while it speaks
         const place = ()=>{
           if(!alive() || !right.cell.classList.contains("opt-guided")) return;
           if(isPlaying){ after(100, place); return; }
@@ -4232,6 +4269,7 @@ function mountSlide(idx){
   state.attempts = 0; state.selectedKey = null; state.locked = false;
   state.hintUsed = false; state.nudgeUsed = false; state.scaffoldLevel = 0; state.hintActive = false; state.helpShown = false;
   state.audioReplays = 0; state.gateNavUntilAudio = false; state.endBtnPending = false;
+  chipLockOff();   // [chip-lock] a page change ends any hold
   state.replayAudio = null;   // a module may set a slide-specific replay (e.g. teach slides whose
                               // audio roles aren't in the autoPlayChain order); else the chip replays the chain
   state.ownsAudio = false;    // a module that drives its OWN audio sequence sets this → skip autoPlayChain
@@ -4282,7 +4320,9 @@ function mountSlide(idx){
     state.audioReplays++;
     GameBus.emit("audio_replay", { slide_id: slide.id, phase: slide.phase, count: state.audioReplays });
     GameBus.xapiForSlide("audio_replayed", slide, { type: "audio", id: "header_chip" }, null);   // [spec]
+    chipLockOn();   // [chip-lock] nothing takes a tap while the line this press starts sounds (dropped at once if it starts none)
     if(state.replayAudio){ state.replayAudio(); navUnlock(); } else autoPlayChain(slide, navUnlock);
+    chipLockStarted();
   };
   $("audioChip").onclick = replaySlideAudio;
 
@@ -5194,6 +5234,13 @@ function stdSfx(name){
   vo.addEventListener("pointerdown", arm); vo.addEventListener("click", arm);
   if(bird) bird.addEventListener("pointerdown", arm);   // the bird's tap is the chip's (vo.click())
   new MutationObserver(step).observe(document.body, { attributes:true, attributeFilter:["class"] });
+})();
+/* ---- [chip-lock] (2026-12-01) the cover: while the play button waits for the line the chip (or the bird) started ([play-wait]'s .sg-wait),
+   nothing on the cover takes a tap either — the sky's stars, the bird, the chip: the engine's chip lock, let go as that line ends ---- */
+(function(){ "use strict";
+  const b = $("sgBtn"); if(!b) return;
+  new MutationObserver(()=>{ if(b.classList.contains("sg-wait") && isPlaying && !_chipLock){ chipLockOn(); chipLockStarted(); } })
+    .observe(b, { attributes:true, attributeFilter:["class"] });
 })();
 /* ---- the bird in the title bars: every .dmf-head (the demos', the picks', the stamp page's frames) shows the engine's live head —
    the mascot image's src mirrored, so the same celebrate / try-again / hint faces play inside the circle (the reference's header

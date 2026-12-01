@@ -3372,3 +3372,8 @@ body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
    arrives, and online (Vercel: max-age=0) that is a round trip at the first tap */
 .start-gate .sg-fig .sg-btn.ready::after{content:"";position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;
   background:url("assets/UI/btn-play-waiting.svg") 0 0 / 1px 1px no-repeat;}
+
+/* [chip-lock] (2026-12-01) while the line a tap on the speaker chip started is sounding: a clear layer over the whole page (the taps
+   themselves are swallowed in app.js); under the dev bar (99999), over every page and the cover */
+#chipLockShield{display:none;position:fixed;inset:0;z-index:99998;background:transparent;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent;}
+body.chip-lock #chipLockShield{display:block;}
