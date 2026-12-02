@@ -3842,6 +3842,21 @@ All in one build.py section (after [play-wait]), rep1 patches + three card keys 
   Checked: CHECKS_PLACEHOLDER
 - `../_before_chip_wait/` holds the dist's three files ([play-wait]'s build) and build.py, README.md, unused_assets.txt (tools/).
 
+[chip-ref] (2026-12-02: "https://mt02a05l01s01-six.vercel.app/ Take the reference of this file and apply the exact same color of the
+speaker button icon in all the pages of this file when it is disabled. Rest keep everything exactly the same in this file.")
+- The reference, measured in Chrome while its lines sound: its speaker chip's off look (.t12-chip.busy, its title-bar and page chips) =
+  opacity .5 + filter grayscale(1) brightness(1.2) — a grey face, white rim + speaker, half transparent.
+- Here G4 / P1 / P2's header chip, the cover's chip and the [band-chip] bar chip had exactly that already. T0, T0B, T1, T1B, T1C and T2-G3
+  (the card's / the scene's .tut-audio) had only the engine's .58 fade (no grey) = a pale blue chip: one CSS rule
+  (.tut-audio.vo-disabled{opacity:.5;filter:grayscale(1) brightness(1.2)}) gives them the reference's grey. CSS only, one build.py
+  section after [prompt-hold]; the dist diff is that rule at the end of style.css (app.js, index.html, every asset byte-identical).
+  Untouched: WHEN a chip is disabled (syncSpeakerDisabled, [chip-wait], [chip-lock]), its live blue, place, size, arcs and taps; L1 / L2's
+  bar chip stays unseen (the band's stronger rules win).
+- A first take the same day made every disabled chip SOLID grey (opacity 1): rejected, withdrawn (the dist went back to [prompt-hold]'s).
+- chip_wait_check.py's T2-T4 "mid-demo greyed" step now expects .5 + grayscale(1) brightness(1.2) (it asserted the old .58).
+  Checked: CHIPREF_PLACEHOLDER
+- `../_before_chip_ref/` holds the dist's three files ([prompt-hold]'s build) and build.py, README.md (tools/).
+
 Rebuilding after a card/content change
 1. Edit the ORIGINAL card in `../_before_reskin/index.html` (the build always starts from there),
    or edit `build.py` for chrome/CSS changes.

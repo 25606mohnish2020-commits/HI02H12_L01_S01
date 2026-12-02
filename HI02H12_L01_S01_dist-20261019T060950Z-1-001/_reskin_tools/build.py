@@ -5433,6 +5433,21 @@ body.chip-lock #chipLockShield{display:block;}
 js = rep1(js, """      speakPrompt(false);
       idleTick();\n""", """      chipLockOn(); speakPrompt(false); chipLockStarted();   // [prompt-hold] the first time the instruction sounds nothing takes a tap (the chip's hold, [chip-lock]), until it is over
       idleTick();\n""", "prompt-hold: SENT_PICK's first instruction")
+# ---------- [chip-ref] (asked 2026-12-02: "https://mt02a05l01s01-six.vercel.app/ Take the reference of this file and apply the exact same color
+#            of the speaker button icon in all the pages of this file when it is disabled. Rest keep everything exactly the same in this
+#            file."). Measured in Chrome on that lesson while its lines sound: its speaker chip's off look (.t12-chip.busy, "the reference's
+#            off look - grey, half transparent") = opacity .5 + filter grayscale(1) brightness(1.2): a grey face, the rim and the speaker
+#            white, the page showing through. Here G4 / P1 / P2's header chip (and the cover's chip, and the [band-chip] bar chip) already
+#            had exactly that; T0, T0B, T1, T1B, T1C and T2-G3 (the card's / the scene's .tut-audio) had only the engine's .58 fade = a pale
+#            blue chip. One CSS rule gives those the reference's grey; WHEN a chip is disabled is untouched (syncSpeakerDisabled,
+#            [chip-wait], [chip-lock]), and so is everything else: its live blue, place, size, arcs, taps; L1 / L2's bar chip stays unseen
+#            (the band's (0,4,0)+ rules beat this (0,2,0) one). (A first take the same day made every disabled chip SOLID grey, opacity 1:
+#            rejected, withdrawn.) ----------
+css += """
+/* [chip-ref] (2026-12-02) the disabled 🔊 chip on T0-T1C and T2-G3 in the reference lesson's off colour (mt02a05l01s01's .t12-chip.busy:
+   grey, half transparent; = G4/P1/P2's header chip here); it was the engine's .58 fade, still blue */
+.tut-audio.vo-disabled{opacity:.5;filter:grayscale(1) brightness(1.2);}
+"""
 # ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
 #            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
 #            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"

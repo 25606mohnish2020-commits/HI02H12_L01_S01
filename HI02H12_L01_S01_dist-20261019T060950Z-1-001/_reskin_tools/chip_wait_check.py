@@ -68,9 +68,9 @@ with sync_playwright() as p:
         pg.wait_for_function("!!document.querySelector('.dsc-slot.blink') && !isPlaying", timeout=30000, polling=20); pg.wait_for_timeout(200)
         cxy = pg.evaluate(CENTRE, ".tut-audio"); hit = pg.evaluate(HIT, ".tut-audio"); tb = pg.evaluate("performance.now()"); rep0 = pg.evaluate("state.audioReplays")
         click_at(pg, cxy); pg.wait_for_timeout(350); pb = plays_since(pg, tb)
-        snap = pg.evaluate("(() => { const c = document.querySelector('.tut-audio'), cs = getComputedStyle(c); return [c.classList.contains('vo-disabled'), cs.pointerEvents, +cs.opacity, c.getAttribute('aria-disabled')]; })()")
-        check(f"{PAGE}: mid-demo (the blink, no line sounding) the chip is greyed (.vo-disabled, .58, aria-disabled) and takes no tap: a click hits nothing, starts nothing",
-              snap[0] and snap[1] == "none" and abs(snap[2] - 0.58) < 0.01 and snap[3] == "true" and not hit and not any(s.startswith("vo_") for s in pb) and pg.evaluate("state.audioReplays") == rep0, (snap, hit, pb))
+        snap = pg.evaluate("(() => { const c = document.querySelector('.tut-audio'), cs = getComputedStyle(c); return [c.classList.contains('vo-disabled'), cs.pointerEvents, +cs.opacity, c.getAttribute('aria-disabled'), cs.filter]; })()")
+        check(f"{PAGE}: mid-demo (the blink, no line sounding) the chip is greyed (.vo-disabled, the reference's off colour: .5 + grayscale(1) brightness(1.2) — [chip-ref]; aria-disabled) and takes no tap: a click hits nothing, starts nothing",
+              snap[0] and snap[1] == "none" and abs(snap[2] - 0.5) < 0.01 and snap[4] == "grayscale(1) brightness(1.2)" and snap[3] == "true" and not hit and not any(s.startswith("vo_") for s in pb) and pg.evaluate("state.audioReplays") == rep0, (snap, hit, pb))
         pg.wait_for_function("!!document.querySelector('.dsc-tile.pulse.live')", timeout=40000, polling=20); pg.wait_for_timeout(250)
         s = pg.evaluate("window._s").copy(); s = [x for x in s if x["t"] >= t0 and x["slide"] == PAGE]
         ia = next(i for i, x in enumerate(s) if x["pulse"])

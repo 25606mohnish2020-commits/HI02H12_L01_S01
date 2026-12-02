@@ -3377,3 +3377,7 @@ body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
    themselves are swallowed in app.js); under the dev bar (99999), over every page and the cover */
 #chipLockShield{display:none;position:fixed;inset:0;z-index:99998;background:transparent;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent;}
 body.chip-lock #chipLockShield{display:block;}
+
+/* [chip-ref] (2026-12-02) the disabled 🔊 chip on T0-T1C and T2-G3 in the reference lesson's off colour (mt02a05l01s01's .t12-chip.busy:
+   grey, half transparent; = G4/P1/P2's header chip here); it was the engine's .58 fade, still blue */
+.tut-audio.vo-disabled{opacity:.5;filter:grayscale(1) brightness(1.2);}
