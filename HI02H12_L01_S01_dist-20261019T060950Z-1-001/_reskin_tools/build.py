@@ -5433,6 +5433,29 @@ body.chip-lock #chipLockShield{display:block;}
 js = rep1(js, """      speakPrompt(false);
       idleTick();\n""", """      chipLockOn(); speakPrompt(false); chipLockStarted();   // [prompt-hold] the first time the instruction sounds nothing takes a tap (the chip's hold, [chip-lock]), until it is over
       idleTick();\n""", "prompt-hold: SENT_PICK's first instruction")
+# ---------- [chip-grey] (asked 2026-12-02: "whereever the speaker button is present, and when the vo is being played then during that time
+#            the speaker button remains disabled but during that disablity of the speaker button icon the button icon should also become
+#            grey and white disabled, right now the speaker button is still looking blueish and white when disabled. Fix this issue in
+#            the whole file. Rest keep everything exactly the same in this file."): a disabled 🔊 chip is now SOLID grey and white on
+#            every page - the face grey (G4's grayscale(1) brightness(1.2): #1987FC..#1565F4 -> #909090..#717171), the rim and the
+#            speaker white, full opacity. Before: T0, T0B, T1, T1B, T1C and T2-G3 (the card's .tut-audio) were only faded (the engine's
+#            .vo-disabled opacity .58, no grey) = a pale blue chip; the cover's chip and G4/P1/P2's header chip were greyed but at .5, so
+#            the page behind (the sky, the bar) showed through blue. CSS only, the same selectors at the same weight / !important, so
+#            WHEN a chip is disabled is untouched (the engine's syncSpeakerDisabled, [chip-wait], [chip-lock], [play-wait], the cover's
+#            .sg-vo-off), and so are its hidden states (L1/L2's bar chip at opacity 0 under the bar's (0,6,0) rule, the band chip before
+#            its bar is in), its arcs' blink while its own line plays, its place and size. ----------
+css += """
+/* [chip-grey] (2026-12-02) a disabled speaker chip is solid grey and white (grey face, white rim + speaker) on every page, see build.py */
+/* T0-T1C + T2-G3 (the card's chip): it was only faded (.58) = pale blue */
+.audio-chip.vo-disabled,.tut-audio.vo-disabled{opacity:1;filter:grayscale(1) brightness(1.2);}
+/* the cover's chip + G4/P1/P2's header chip: grey already but at .5, the blue behind showing through */
+.start-gate .sg-vo.sg-vo-off,body.vo-playing .start-gate .sg-vo,.sg-vo.vo-disabled{opacity:1 !important;}
+.stage.sent-page #audioChip.vo-disabled{opacity:1 !important;}
+body.vo-playing #audioChip,body.vo-playing .mascot-wrap .audio-chip{opacity:1 !important;}
+/* the title-bar chip ([band-chip]): its grey level (its entrance keyframe ends on --chip-op; hidden till the bar is in, as before) */
+body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
+.tut-card.sfig-card.sfig-full:not(:has(.sfig-in.dmf-live)) .tut-audio{--chip-op:1;}
+"""
 # ---------- [no-translate] (asked 2026-11-27: "When any user opens the vercel link of this file in any other device then At the title page
 #            of this file the translate pop up should not come"): the page tells the browser not to offer a translation - the meta tag
 #            Chrome / Edge / Android Chrome read (google: notranslate) and the standard translate="no" on the root. lang stays "hi"

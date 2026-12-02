@@ -3377,3 +3377,14 @@ body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
    themselves are swallowed in app.js); under the dev bar (99999), over every page and the cover */
 #chipLockShield{display:none;position:fixed;inset:0;z-index:99998;background:transparent;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent;}
 body.chip-lock #chipLockShield{display:block;}
+
+/* [chip-grey] (2026-12-02) a disabled speaker chip is solid grey and white (grey face, white rim + speaker) on every page, see build.py */
+/* T0-T1C + T2-G3 (the card's chip): it was only faded (.58) = pale blue */
+.audio-chip.vo-disabled,.tut-audio.vo-disabled{opacity:1;filter:grayscale(1) brightness(1.2);}
+/* the cover's chip + G4/P1/P2's header chip: grey already but at .5, the blue behind showing through */
+.start-gate .sg-vo.sg-vo-off,body.vo-playing .start-gate .sg-vo,.sg-vo.vo-disabled{opacity:1 !important;}
+.stage.sent-page #audioChip.vo-disabled{opacity:1 !important;}
+body.vo-playing #audioChip,body.vo-playing .mascot-wrap .audio-chip{opacity:1 !important;}
+/* the title-bar chip ([band-chip]): its grey level (its entrance keyframe ends on --chip-op; hidden till the bar is in, as before) */
+body.vo-playing .tut-card.sfig-card.sfig-full .tut-audio,
+.tut-card.sfig-card.sfig-full:not(:has(.sfig-in.dmf-live)) .tut-audio{--chip-op:1;}

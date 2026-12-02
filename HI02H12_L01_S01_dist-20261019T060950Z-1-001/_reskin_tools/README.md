@@ -3842,6 +3842,27 @@ All in one build.py section (after [play-wait]), rep1 patches + three card keys 
   Checked: CHECKS_PLACEHOLDER
 - `../_before_chip_wait/` holds the dist's three files ([play-wait]'s build) and build.py, README.md, unused_assets.txt (tools/).
 
+[chip-grey] (2026-12-02: "In this file whereever the speaker button is present, and when the vo is being played then during that time the
+speaker button remains disabled but during that disablity of the speaker button icon the button icon should also become grey and white
+disabled, right now the speaker button is still looking blueish and white when disabled. Fix this issue in the whole file. Rest keep
+everything exactly the same in this file.") CSS only, one build.py section after [prompt-hold]; the dist diff is the block at the end of
+style.css (app.js, index.html and every asset byte-identical).
+- What it looked like: T0, T0B, T1, T1B, T1C (the story card's chip) and T2-G3 (the scenes' chip) had only the engine's .vo-disabled fade
+  (opacity .58, no grey) = a pale blue chip; the cover's chip (.sg-vo-off before the play button is ready, .vo-disabled while its line
+  sounds) and G4 / P1 / P2's header chip were greyscale but at opacity .5, so the sky / the bar behind showed through blue.
+- Now every disabled chip is SOLID grey and white: G4's own grey (grayscale(1) brightness(1.2): the blue face -> ~#909090..#717171, the
+  rim and the speaker stay white) at opacity 1. The same selectors at the same weight / !important as the old fades, so nothing about WHEN
+  a chip is disabled changed ([chip-wait], [chip-lock], [play-wait], the engine's syncSpeakerDisabled), nor its place, size, tap rules,
+  or its arcs' blink while its own line plays; a live chip is untouched (its blue, its shadow). Hidden states are kept: L1 / L2's bar chip
+  stays at opacity 0 (the bar's (0,6,0) rule beats the new (0,2,0) one); the [band-chip] grey level is --chip-op:1 (its entrance keyframe
+  ends there; still unseen until its bar is in).
+- Check: chip_grey_check.py (new): the cover (off / live / tapped / after) and every page with a chip, every frame for 14 s: disabled =
+  opacity 1 + grayscale, live = no grey; the pixels (face neutral grey, rim + speaker white; live face blue); L1 / L2's chip unseen.
+  chip_wait_check.py's T2-T4 "mid-demo greyed" step now expects opacity 1 + grayscale (it asserted the old .58) and checks every greyed
+  frame before the tile's pulse is solid grey, and the live frame has no grey filter.
+  Checked: CHIPGREY_PLACEHOLDER
+- `../_before_chip_grey/` holds the dist's three files (the [prompt-hold] / [bird-back] build) and build.py, README.md (tools/).
+
 Rebuilding after a card/content change
 1. Edit the ORIGINAL card in `../_before_reskin/index.html` (the build always starts from there),
    or edit `build.py` for chrome/CSS changes.
@@ -3874,6 +3895,8 @@ Checking it (needs Python 3.12, `pip install playwright`, and Chrome installed)
 - `python -I -X utf8 chip_wait_check.py ../HI02H12_L01_S01_dist/index.html out [T2,T3,T4,G1,G2,G3,G1idle,G4,P1,P2,L2]` — [chip-wait] /
   [chip-explain] / [chip-hold] / [no-tap-sfx] / [stamp-hold]: the T2-G3 chip greyed until the page's lines are over, its line (the
   explanation on T2-T4), no tile tap during it on G1-G3, no tap sound on G4/P1/P2, no stamp taken on L2 while anything plays.
+- `python -I -X utf8 chip_grey_check.py ../HI02H12_L01_S01_dist/index.html out [cover,T0,...,P2,L1,L2]` — [chip-grey]: every disabled
+  speaker chip solid grey and white (opacity 1, grayscale), every live one blue, L1 / L2's bar chip unseen.
 
 In the browser: open `index.html?dev=1` for the slide-jump bar (bottom-right) and the signal banner;
 `index.html?slide=N` mounts slide N directly.
